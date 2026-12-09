@@ -1,11 +1,15 @@
 # Single entry point for dev tasks (AGENTS.md section 2). Needs GNU make, uv, npm, docker.
-.PHONY: up down lint test eval-smoke rules-check build
+.PHONY: up down migrate lint test eval-smoke rules-check build
 
 up:
 	docker compose up --build
 
 down:
 	docker compose down
+
+# Separate from API startup (AGENTS.md section 4.2). Reads DATABASE_URL.
+migrate:
+	uv run alembic -c services/api/alembic.ini upgrade head
 
 lint:
 	uv run ruff check services evals scripts tests

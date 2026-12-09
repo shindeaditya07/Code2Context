@@ -12,6 +12,7 @@ Agent = Literal["business_rules", "database_discovery", "integration", "architec
 Confidence = Literal["Certain", "Likely", "Guessing", "Unknown"]
 Kind = Literal["code_fact", "business_intent", "inference"]
 Status = Literal["Candidate", "Under Review", "Verified", "Rejected", "Needs Evidence"]
+ReviewDecision = Literal["under_review", "verified", "rejected", "needs_evidence"]
 Flag = Literal["evidence_changed", "evidence_missing", "conflict", "confidence_downgraded"]
 
 
@@ -147,7 +148,7 @@ class Review(ContractModel):
     review_id: UUID
     finding_id: NonEmptyStr
     reviewer: NonEmptyStr
-    decision: Literal["under_review", "verified", "rejected", "needs_evidence"]
+    decision: ReviewDecision
     reason: str | None
     correction: dict[str, object] | None
     created_at: UtcDatetime
