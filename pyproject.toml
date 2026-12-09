@@ -40,7 +40,7 @@ strict = true
 python_version = "3.12"
 plugins = ["pydantic.mypy"]
 explicit_package_bases = true
-mypy_path = "."
+mypy_path = ".:scripts"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
