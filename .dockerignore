@@ -1,0 +1,5 @@
+.git
+.venv
+.env
+apps/web/node_modules
+evals/refsys
