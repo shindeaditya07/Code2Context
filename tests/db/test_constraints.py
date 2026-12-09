@@ -127,6 +127,7 @@ def test_verified_requires_a_verifying_review_row(migrated: None) -> None:
             insert(t.review).values(
                 review_id=uuid.uuid4(),
                 finding_id="BR-R-0001",
+                snapshot_id=SNAP,
                 project_id=PROJECT,
                 reviewer="owner",
                 decision="verified",
@@ -148,6 +149,7 @@ def test_rejection_requires_reason(migrated: None) -> None:
             insert(t.review).values(
                 review_id=uuid.uuid4(),
                 finding_id="BR-R-0001",
+                snapshot_id=SNAP,
                 project_id=PROJECT,
                 reviewer="owner",
                 decision="rejected",
@@ -166,6 +168,7 @@ def test_evidence_and_audit_log_are_append_only(migrated: None) -> None:
             insert(t.evidence).values(
                 evidence_id=uuid.uuid4(),
                 finding_id="BR-R-0001",
+                snapshot_id=SNAP,
                 project_id=PROJECT,
                 ordinal=0,
                 file="A.java",
@@ -226,6 +229,73 @@ def test_masking_negative_count_refused(migrated: None) -> None:
                 snapshot_id=SNAP,
                 type="aws_key",
                 count=-1,
+                created_at=NOW,
+            ),
+        )
+
+    run_tx(body)
+
+
+OTHER = "snap_fedcba9876543210"
+
+
+def test_finding_id_is_unique_per_snapshot_not_globally(migrated: None) -> None:
+    """OQ-6: the same ID may exist in two snapshots, never twice in one."""
+
+    async def body(conn: AsyncConnection) -> None:
+        await make_snapshot(conn)
+        await make_snapshot(conn, snap=OTHER, checksum="c2")
+        await conn.execute(insert(t.finding).values(finding_row()))
+        await conn.execute(insert(t.finding).values(finding_row(snapshot_id=OTHER)))
+        await refuses(conn, insert(t.finding).values(finding_row()))
+
+    run_tx(body)
+
+
+@pytest.mark.rule("BR-P-04")
+def test_verifying_review_must_be_for_the_same_snapshot(migrated: None) -> None:
+    async def body(conn: AsyncConnection) -> None:
+        await make_snapshot(conn)
+        await make_snapshot(conn, snap=OTHER, checksum="c2")
+        await conn.execute(insert(t.finding).values(finding_row()))
+        await conn.execute(insert(t.finding).values(finding_row(snapshot_id=OTHER)))
+        await conn.execute(
+            insert(t.review).values(
+                review_id=uuid.uuid4(),
+                finding_id="BR-R-0001",
+                snapshot_id=SNAP,
+                project_id=PROJECT,
+                reviewer="owner",
+                decision="verified",
+                created_at=NOW,
+            )
+        )
+        # the review verified the finding in SNAP, not the same-numbered one in OTHER
+        await refuses(
+            conn,
+            update(t.finding).where(t.finding.c.snapshot_id == OTHER).values(status="Verified"),
+        )
+        await conn.execute(
+            update(t.finding).where(t.finding.c.snapshot_id == SNAP).values(status="Verified")
+        )
+
+    run_tx(body)
+
+
+def test_review_needs_an_existing_finding_in_its_snapshot(migrated: None) -> None:
+    async def body(conn: AsyncConnection) -> None:
+        await make_snapshot(conn)
+        await make_snapshot(conn, snap=OTHER, checksum="c2")
+        await conn.execute(insert(t.finding).values(finding_row()))
+        await refuses(
+            conn,
+            insert(t.review).values(
+                review_id=uuid.uuid4(),
+                finding_id="BR-R-0001",
+                snapshot_id=OTHER,
+                project_id=PROJECT,
+                reviewer="owner",
+                decision="under_review",
                 created_at=NOW,
             ),
         )
