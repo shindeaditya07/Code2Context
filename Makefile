@@ -17,12 +17,13 @@ test:
 	uv run pytest
 	cd apps/web && npm test && npm run build
 
-# Stubs: replaced in 1.2 (rules-check) and 1.9 (eval-smoke).
+# Stub until 1.9 (eval harness).
 eval-smoke:
 	uv run python scripts/stub_check.py eval-smoke "1.9 seeded corpora and eval harness"
 
 rules-check:
-	uv run python scripts/stub_check.py rules-check "1.2 rules lock and rule-ID check"
+	uv run python scripts/check_rules_sha.py
+	uv run python scripts/check_rule_ids.py
 
 build:
 	docker build -f services/api/Dockerfile -t legacylens-api .
