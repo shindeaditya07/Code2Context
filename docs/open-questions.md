@@ -18,3 +18,19 @@ Append ambiguities here instead of guessing (AGENTS.md section 0). Resolve by ed
 
 - **Raised:** Phase 1.1. **Cites:** `branching-and-environments.md` sections 3, 5, 6; `AGENTS.md` section 12.
 - The docs still describe nonprod and production. The project decided on one hosted environment, `staging`. `Settings.environment` still accepts all five values until the docs are edited.
+
+## OQ-4. Embedding vector dimension
+
+- **Raised:** Phase 1.3. **Cites:** `build-plan.md` 1.3, ADR 0004 (not yet written).
+- `chunk.embedding` is `vector(768)`. pgvector's HNSW and IVFFlat indexes accept at most 2000 dimensions, so the model's full default output may not be indexable. The column size must match whatever ADR 0004 chooses, including the local embedding model needed for `EGRESS_MODE=none` (spec FR-20). Changing it later is a new migration and a re-embed.
+- **Interim:** 768, defined once as `EMBEDDING_DIM` in `services/api/db/schema.py`.
+
+## OQ-5. Several 1.3 tables have no field list in any document
+
+- **Raised:** Phase 1.3. **Cites:** `build-plan.md` 1.3 ("every entity in `spec.md` section 4"), `data-contract.md`.
+- `spec.md` section 4 is a design decision, not a data model. `data-contract.md` defines Snapshot, File, Chunk, Finding, Evidence, Review and AgentRun. For `run`, `model_call`, `tool_call_log`, `masking_event`, `conflict`, `audit_log` and `jobs` the columns are inferred from BR-OR-04, BR-OUT-05, BR-SEC-01, BR-SEC-05, AGENTS.md sections 4.4, 5 and 8, and `spec.md` sections 10 and 11. Review them before the API code depends on them.
+
+## OQ-6. Is a finding ID unique per project, or per snapshot?
+
+- **Raised:** Phase 1.3. **Cites:** `spec.md` section 11 (match-then-mint), `data-contract.md` Finding.
+- IDs are matched across runs of the same agent. The schema makes `finding.id` the primary key (unique across the database), so a re-check on a new snapshot would mint new IDs. If IDs should survive across snapshots, the key becomes `(id, snapshot_id)` and `review`, `evidence` and `conflict` need the snapshot too.

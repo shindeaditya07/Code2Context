@@ -7,13 +7,15 @@ from pydantic import Field, model_validator
 
 from .base import ContentHash, ContractModel, NonEmptyStr, SnapshotId, UtcDatetime
 
+SourceKind = Literal["local_path", "archive", "git_ref"]
+ChunkKind = Literal["class", "method", "function", "sql_object", "window"]
 ExcludedReason = Literal["binary", "generated", "minified", "vendored", "data_file", "too_large"]
 
 
 class Snapshot(ContractModel):
     snapshot_id: SnapshotId
     project_id: UUID
-    source_kind: Literal["local_path", "archive", "git_ref"]
+    source_kind: SourceKind
     source_ref: NonEmptyStr  # BR-IN-01
     checksum: NonEmptyStr
     created_at: UtcDatetime
@@ -41,7 +43,7 @@ class Chunk(ContractModel):
     chunk_id: UUID
     snapshot_id: SnapshotId
     file_path: NonEmptyStr
-    kind: Literal["class", "method", "function", "sql_object", "window"]
+    kind: ChunkKind
     symbol: str | None
     start_line: int = Field(ge=1)
     end_line: int = Field(ge=1)

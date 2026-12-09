@@ -1,7 +1,10 @@
 # Rules that must have at least one test tagged @pytest.mark.rule("<id>") (spec.md section 15).
-# Seed list: only rules enforced by the 1.2 models. The full v1 list is an open question
+# Seed list: only rules enforced so far (1.2 models, 1.3 database constraints). The full v1 list is an open question
 # (docs/open-questions.md); extend it as each rule gets enforcement code.
 BR-P-01
 BR-P-02
 BR-CF-03
 BR-HR-03
+BR-HR-04
+BR-P-04
+BR-SEC-05
