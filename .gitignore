@@ -1,1 +1,16 @@
 .claude/
+# Python
+__pycache__/
+*.pyc
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+coverage.xml
+# Node
+node_modules/
+apps/web/dist/
+# Env and data
+.env
+evals/refsys/
