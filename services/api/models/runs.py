@@ -8,6 +8,10 @@ from pydantic import Field
 from .base import ContractModel, NonEmptyStr, SnapshotId, UtcDatetime
 from .findings import Agent, Confidence
 
+AgentRunStatus = Literal[
+    "pending", "running", "completed", "failed", "incomplete", "stopped_budget"
+]
+
 
 class AgentRun(ContractModel):
     agent_run_id: UUID
@@ -16,7 +20,7 @@ class AgentRun(ContractModel):
     agent_version: str = Field(pattern=r"^\d+\.\d+\.\d+$")
     prompt_hash: NonEmptyStr
     model: NonEmptyStr
-    status: Literal["pending", "running", "completed", "failed", "incomplete", "stopped_budget"]
+    status: AgentRunStatus
     coverage_pct: float | None = Field(ge=0, le=100)
     cost_inr: float = Field(ge=0)
     started_at: UtcDatetime | None
