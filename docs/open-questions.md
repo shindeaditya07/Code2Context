@@ -30,7 +30,8 @@ Append ambiguities here instead of guessing (AGENTS.md section 0). Resolve by ed
 - **Raised:** Phase 1.3. **Cites:** `build-plan.md` 1.3 ("every entity in `spec.md` section 4"), `data-contract.md`.
 - `spec.md` section 4 is a design decision, not a data model. `data-contract.md` defines Snapshot, File, Chunk, Finding, Evidence, Review and AgentRun. For `run`, `model_call`, `tool_call_log`, `masking_event`, `conflict`, `audit_log` and `jobs` the columns are inferred from BR-OR-04, BR-OUT-05, BR-SEC-01, BR-SEC-05, AGENTS.md sections 4.4, 5 and 8, and `spec.md` sections 10 and 11. Review them before the API code depends on them.
 
-## OQ-6. Is a finding ID unique per project, or per snapshot?
+## OQ-6. Is a finding ID unique per project, or per snapshot? (decided 2026-12-09)
 
-- **Raised:** Phase 1.3. **Cites:** `spec.md` section 11 (match-then-mint), `data-contract.md` Finding.
-- IDs are matched across runs of the same agent. The schema makes `finding.id` the primary key (unique across the database), so a re-check on a new snapshot would mint new IDs. If IDs should survive across snapshots, the key becomes `(id, snapshot_id)` and `review`, `evidence` and `conflict` need the snapshot too.
+- **Raised:** Phase 1.3. **Cites:** `spec.md` section 11 (match-then-mint), `data-contract.md` Finding and Review.
+- **Decision (Aditya):** IDs are unique per snapshot. The key is `(id, snapshot_id)` (migration 0002); `evidence`, `review` and `conflict` reference a finding by both columns.
+- **Follow-up for `data-contract.md`:** `Review.finding_id` and any "finding ID" reference (for example `full_kt` `references`) now name a finding only together with its snapshot. The contract does not say so yet. The `Review` model keeps its documented fields; the store layer supplies `snapshot_id`. Edit the contract when the review API is built (Phase 4).
