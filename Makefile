@@ -18,7 +18,7 @@ lint:
 	cd apps/web && npm run lint && npm run format:check
 
 test:
-	uv run pytest --cov=services/api/masking --cov=services/api/findings --cov-branch --cov-fail-under=95
+	uv run pytest --cov=services/api/masking --cov=services/api/findings --cov=services/api/llm --cov-branch --cov-fail-under=95
 	cd apps/web && npm test && npm run build
 
 # Stub until 1.9 (eval harness).
