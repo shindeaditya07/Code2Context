@@ -8,3 +8,8 @@ AGENTS.md section 3 requires a short reason for every new dependency.
 - **asyncpg**: the async PostgreSQL driver SQLAlchemy uses for `postgresql+asyncpg://` URLs.
 - **alembic**: the migration tool required by AGENTS.md section 8. Run as a separate step (`make migrate`), never at API startup.
 - **pgvector** (Python package): the `Vector` column type for chunk embeddings, so SQLAlchemy and Alembic know the type.
+
+## Phase 1.6
+
+- **google-genai**: the official Gemini SDK, used only in `services/api/llm/gemini.py` behind the `LLMClient` interface (ADR 0003). Chosen over hand-written REST because the Gemini 3 function-calling shapes and thought signatures are handled by the SDK and the REST shapes were not confirmed in the documentation read.
+- **httpx** (now a runtime dependency): the adapter catches its timeout and transport errors to classify them as transient. It is already installed as a dependency of the SDK and was a dev dependency for the test client.

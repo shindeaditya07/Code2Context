@@ -64,7 +64,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
       - run: uv sync --frozen
-      - run: uv run pytest --cov=services/api/masking --cov=services/api/findings --cov-branch --cov-fail-under=95
+      - run: uv run pytest --cov=services/api/masking --cov=services/api/findings --cov=services/api/llm --cov-branch --cov-fail-under=95
 
   migration-check:
     runs-on: ubuntu-latest
