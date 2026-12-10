@@ -163,7 +163,7 @@ agent_run = sa.Table(
 finding = sa.Table(
     "finding",
     metadata,
-    sa.Column("id", sa.Text, primary_key=True),
+    sa.Column("id", sa.Text, nullable=False),
     _project(),
     sa.Column("agent", sa.Text, nullable=False),
     sa.Column("agent_version", sa.Text, nullable=False),
@@ -182,6 +182,8 @@ finding = sa.Table(
     sa.Column("flags", JSONB, nullable=False),
     sa.Column("payload", JSONB, nullable=False),
     _ts("created_at"),
+    # OQ-6: a finding ID is unique within a snapshot, so a re-check on a new snapshot can keep it
+    sa.PrimaryKeyConstraint("id", "snapshot_id"),
     sa.CheckConstraint(r"id ~ '^(BR-R|DB-T|IN-X|AR-C|KT-S)-[0-9]{4,}$'", name="id_format"),
     _enum_check("agent", "agent", get_args(Agent)),
     _enum_check("kind", "kind", get_args(Kind)),
@@ -205,16 +207,18 @@ evidence = sa.Table(
     "evidence",
     metadata,
     sa.Column("evidence_id", UUID(as_uuid=True), primary_key=True),
-    sa.Column(
-        "finding_id", sa.Text, sa.ForeignKey("finding.id", ondelete="CASCADE"), nullable=False
-    ),
+    sa.Column("finding_id", sa.Text, nullable=False),
+    sa.Column("snapshot_id", sa.Text, nullable=False),
     _project(),
     sa.Column("ordinal", sa.Integer, nullable=False),
     sa.Column("file", sa.Text, nullable=False),
     sa.Column("start_line", sa.Integer, nullable=False),
     sa.Column("end_line", sa.Integer, nullable=False),
     sa.Column("content_hash", sa.Text, nullable=False),
-    sa.UniqueConstraint("finding_id", "ordinal"),
+    sa.ForeignKeyConstraint(
+        ["finding_id", "snapshot_id"], ["finding.id", "finding.snapshot_id"], ondelete="CASCADE"
+    ),
+    sa.UniqueConstraint("finding_id", "snapshot_id", "ordinal"),
     sa.CheckConstraint("start_line >= 1 AND start_line <= end_line", name="line_range"),
     sa.CheckConstraint(r"content_hash ~ '^sha256:[0-9a-f]{64}$'", name="hash_format"),
 )
@@ -223,15 +227,17 @@ review = sa.Table(
     "review",
     metadata,
     sa.Column("review_id", UUID(as_uuid=True), primary_key=True),
-    sa.Column(
-        "finding_id", sa.Text, sa.ForeignKey("finding.id", ondelete="CASCADE"), nullable=False
-    ),
+    sa.Column("finding_id", sa.Text, nullable=False),
+    sa.Column("snapshot_id", sa.Text, nullable=False),
     _project(),
     sa.Column("reviewer", sa.Text, nullable=False),
     sa.Column("decision", sa.Text, nullable=False),
     sa.Column("reason", sa.Text),
     sa.Column("correction", JSONB),  # overlay; the finding is never edited (BR-HR-04)
     _ts("created_at"),
+    sa.ForeignKeyConstraint(
+        ["finding_id", "snapshot_id"], ["finding.id", "finding.snapshot_id"], ondelete="CASCADE"
+    ),
     _enum_check("decision", "decision", get_args(ReviewDecision)),
     sa.CheckConstraint(
         "decision <> 'rejected' OR (reason IS NOT NULL AND reason <> '')",
@@ -313,13 +319,16 @@ conflict = sa.Table(
     _project(),
     _fk_snapshot(),
     sa.Column("entity", sa.Text, nullable=False),  # normalised entity name (BR-OUT-05)
-    sa.Column(
-        "finding_a", sa.Text, sa.ForeignKey("finding.id", ondelete="CASCADE"), nullable=False
-    ),
-    sa.Column(
-        "finding_b", sa.Text, sa.ForeignKey("finding.id", ondelete="CASCADE"), nullable=False
-    ),
+    sa.Column("finding_a", sa.Text, nullable=False),
+    sa.Column("finding_b", sa.Text, nullable=False),
     _ts("created_at"),
+    # both findings belong to the conflict's snapshot
+    sa.ForeignKeyConstraint(
+        ["finding_a", "snapshot_id"], ["finding.id", "finding.snapshot_id"], ondelete="CASCADE"
+    ),
+    sa.ForeignKeyConstraint(
+        ["finding_b", "snapshot_id"], ["finding.id", "finding.snapshot_id"], ondelete="CASCADE"
+    ),
     sa.CheckConstraint("finding_a <> finding_b", name="distinct_findings"),
 )
 
