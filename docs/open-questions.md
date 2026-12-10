@@ -35,3 +35,13 @@ Append ambiguities here instead of guessing (AGENTS.md section 0). Resolve by ed
 - **Raised:** Phase 1.3. **Cites:** `spec.md` section 11 (match-then-mint), `data-contract.md` Finding and Review.
 - **Decision (Aditya):** IDs are unique per snapshot. The key is `(id, snapshot_id)` (migration 0002); `evidence`, `review` and `conflict` reference a finding by both columns.
 - **Follow-up for `data-contract.md`:** `Review.finding_id` and any "finding ID" reference (for example `full_kt` `references`) now name a finding only together with its snapshot. The contract does not say so yet. The `Review` model keeps its documented fields; the store layer supplies `snapshot_id`. Edit the contract when the review API is built (Phase 4).
+
+## OQ-7. Source encoding and the content hash
+
+- **Raised:** Phase 1.5. **Cites:** `data-contract.md` Conventions ("UTF-8 text of the line range").
+- Legacy Java and SQL are often Latin-1 or cp1252. `decode_source` tries UTF-8 (BOM allowed) and falls back to Latin-1, so the same bytes always give the same text and hash. The original encoding is not stored in `File`, and cp1252 text decoded as Latin-1 can differ in a few characters (for example curly quotes). Options: add an `encoding` field to `File`, or keep this and accept the limit.
+
+## OQ-8. What `file_count` counts
+
+- **Raised:** Phase 1.5. **Cites:** `data-contract.md` Snapshot.
+- `line_count` says "non-excluded files only"; `file_count` says nothing. It counts every regular file in the input, including excluded ones, so excluded files stay visible. Say so in the contract or change it.
