@@ -64,8 +64,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
       - run: uv sync --frozen
-      # findings/ joins the coverage list when that package exists (AGENTS.md section 6)
-      - run: uv run pytest --cov=services/api/masking --cov-branch --cov-fail-under=95
+      - run: uv run pytest --cov=services/api/masking --cov=services/api/findings --cov-branch --cov-fail-under=95
 
   migration-check:
     runs-on: ubuntu-latest
