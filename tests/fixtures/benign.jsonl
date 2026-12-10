@@ -1,0 +1,14 @@
+{"id": "long-identifier", "text": "public BigDecimal getCustomerAccountBalanceForMonthlyReporting() { return x; }"}
+{"id": "package", "text": "import com.example.billing.invoice.InvoiceCalculationService;"}
+{"id": "sql", "text": "SELECT c.customer_id, c.last_name FROM customer c WHERE c.status = 'ACTIVE';"}
+{"id": "path", "text": "see src/main/java/com/example/billing/InvoiceCalculationService.java line 42"}
+{"id": "password-from-call", "text": "String password = request.getParameter(\"pw\");"}
+{"id": "password-from-var", "text": "String password = userPassword;"}
+{"id": "token-in-prose", "text": "// the token is validated before the session is created"}
+{"id": "sha256", "text": "hash 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08 recorded"}
+{"id": "git-sha1", "text": "fixed in 356a192b7913b04c54574d18c28d46e6395428ab"}
+{"id": "uuid", "text": "id = 123e4567-e89b-12d3-a456-426614174000"}
+{"id": "snake-constant", "text": "private static final String DEFAULT_INVOICE_NUMBER_PREFIX_FORMAT = \"INV\";"}
+{"id": "env-placeholder", "text": "password: ${DB_PASSWORD}"}
+{"id": "password-compare", "text": "if (password.equals(input)) { return false; }"}
+{"id": "token-from-call", "text": "String token = generate();"}
