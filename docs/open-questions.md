@@ -51,3 +51,4 @@ Append ambiguities here instead of guessing (AGENTS.md section 0). Resolve by ed
 - **Raised:** Phase 1.6. **Cites:** `spec.md` section 17 and FR-20, BR-SEC-03, ADR 0003.
 - `EGRESS_MODE=none` now refuses the only implemented provider (Gemini), so agents cannot run in that mode. A local chat adapter (for example an OpenAI-compatible local server) is needed before the no-egress deployment is real. ADR 0004 covers local embeddings only.
 - Decide whether v1 ships a local chat adapter or documents no-egress as embeddings-and-retrieval only.
+- **Proposed resolution (2026-12-11, awaiting owner):** ship the `openai_compat` adapter (ADR 0003). Whether a given local model is good enough for agents is a separate, measured question (smoke script, then evals).

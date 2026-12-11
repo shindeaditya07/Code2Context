@@ -13,3 +13,7 @@ AGENTS.md section 3 requires a short reason for every new dependency.
 
 - **google-genai**: the official Gemini SDK, used only in `services/api/llm/gemini.py` behind the `LLMClient` interface (ADR 0003). Chosen over hand-written REST because the Gemini 3 function-calling shapes and thought signatures are handled by the SDK and the REST shapes were not confirmed in the documentation read.
 - **httpx** (now a runtime dependency): the adapter catches its timeout and transport errors to classify them as transient. It is already installed as a dependency of the SDK and was a dev dependency for the test client.
+
+## 2026-12-11: no new dependency for the local provider
+
+`openai_compat` uses `httpx`, already added with the LLM layer. No OpenAI SDK is installed: the adapter needs two endpoints and an SDK would add a provider import outside `services/api/llm/`.
