@@ -23,12 +23,18 @@ Candidates to evaluate against these criteria (check size and licence at selecti
 
 ## 2. Selected systems
 
-Fill in during Phase 1, deliverable 1.7.
+Chosen 2026-12-11 (Phase 1.7). Pins live in `evals/reference_systems.json`; `make fetch-refsys` fetches them into `evals/refsys/` and fails if HEAD differs from the pin. Line counts are Java under `src/main` (non-test) at the pinned commit, counted on 2026-12-11.
 
 | Role | Name | Repository | Pinned commit | Lines of code | Tables | Chosen on |
 | --- | --- | --- | --- | --- | --- | --- |
-| Small | TBD | TBD | TBD | TBD | TBD | TBD |
-| Large | TBD | TBD | TBD | TBD | TBD | TBD |
+| Small | jpetstore-6 | https://github.com/mybatis/jpetstore-6 | `015a0b4c074eaf139ebcbef9dbe80b99cf2841ae` | 3,983 Java | 13 (HSQLDB schema) | 2026-12-11 |
+| Large | killbill | https://github.com/killbill/killbill | `e891cf3acf31b7aab9da27c1a8742b3246beda02` | 147,074 Java | 68 distinct (about 92 `CREATE TABLE` across dialects) | 2026-12-11 |
+
+Both are Apache-2.0. **Known deviations from section 1, accepted by the thread, to be confirmed by the owner:**
+
+- **Small is under the 5,000-line floor** (3,983) and light on rules (about 36 `if`/`throw` sites in main code, so expect roughly 15 to 30 ground-truth rules, not 50). The reason it was chosen is that it has a real declared SQL schema, which the Database agent needs. It is also famous, so a model may have seen it in training and recall on it may read high. Treat results on it as optimistic.
+- **Large is under the 200,000-line floor** (147,074 main Java; about 284,000 including tests). It has pure SQL DDL, rich billing, invoicing, proration and overdue state-machine logic, and no Liquibase XML. Apache Fineract (about 600,000 lines) was rejected because its current schema is Liquibase XML, which is outside the v1 Java+SQL scope (spec section 5).
+- Considered and rejected: spring-petclinic (1,921 lines, too thin and too well known), Cargo Tracker (7,228 lines, good state transitions but no SQL schema, JPA generates it), FTGO (11,727 lines, no SQL schema in the repository).
 
 The pinned commit hash is the snapshot identifier (BR-IN-01).
 

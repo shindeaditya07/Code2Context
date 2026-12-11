@@ -1,5 +1,5 @@
 # Single entry point for dev tasks (AGENTS.md section 2). Needs GNU make, uv, npm, docker.
-.PHONY: up down migrate lint test eval-smoke rules-check build
+.PHONY: up down migrate lint test eval-smoke rules-check build fetch-refsys
 
 up:
 	docker compose up --build
@@ -32,3 +32,7 @@ rules-check:
 build:
 	docker build -f services/api/Dockerfile -t legacylens-api .
 	docker build -t legacylens-web apps/web
+
+# Reference systems at pinned commits into evals/refsys/ (git-ignored).
+fetch-refsys:
+	uv run python scripts/fetch_reference_systems.py
