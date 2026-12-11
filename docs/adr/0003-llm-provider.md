@@ -29,9 +29,16 @@ The adapter was written against the field names of `google-genai` 3.9.0, read fr
 
 - Prices are configured in **INR** (`LLM_INPUT_PRICE_INR_PER_1M`, `LLM_OUTPUT_PRICE_INR_PER_1M`, `EMBED_PRICE_INR_PER_1M`). Converting the USD prices needs an exchange rate that the owner supplies; the repository holds none. Zero prices are allowed in code, and live evals must refuse to start with them (AGENTS.md section 10).
 - Embeddings are requested at `EMBED_DIMENSIONS` (768, OQ-4) and L2-normalised by the adapter. Whether truncated vectors need that is not confirmed by the pages read; normalising is harmless for cosine search.
-- `EGRESS_MODE=none` refuses hosted providers at startup. There is **no local chat provider yet**, so a no-egress deployment cannot run agents. Spec FR-20 requires one (OQ-9).
+- `EGRESS_MODE=none` refuses hosted providers at startup. `openai_compat` counts as hosted unless its base URL is loopback, a private address or `host.docker.internal` (OQ-9).
 - Call stack, outermost first: masking, recording, resilience, provider. Secrets are masked at the model boundary even though tools mask too (BR-SEC-01). Every call, including failures, is recorded with model, prompt version and hash, temperature, tokens, latency and INR cost (BR-OR-04).
 - Provider errors never produce findings. Transient errors (429, 5xx, timeouts, transport) retry with jittered backoff and open a circuit breaker; everything else fails at once.
+
+## Local provider: `openai_compat` (added 2026-12-11)
+
+- `services/api/llm/openai_compat.py` speaks the OpenAI chat-completions and embeddings shapes over httpx, so Ollama, vLLM, llama.cpp server and LM Studio all work. Chat and embeddings are chosen separately (`LLM_PROVIDER`, `EMBED_PROVIDER`, `LLM_BASE_URL`, `EMBED_BASE_URL`), so Gemini chat with local embeddings is possible.
+- Ollama's documentation lists tools, `response_format` and `/v1/embeddings` (with `dimensions`) as supported, and lists `tool_choice` as unsupported; the adapter never sends it. It does **not** confirm `json_schema` response format, or schema plus tools in one request.
+- Unverified until `scripts/local_llm_smoke.py` is run on the target machine: structured output with a schema, a tool call from the chosen model, schema plus tools together, embedding dimensions honoured, and speed. A small model that emits broken tool arguments makes the run fail (never a guessed call).
+- Embeddings from a different model live in a different vector space: changing `EMBED_MODEL` needs a re-index (per-snapshot indexes, so a new snapshot).
 
 ## Alternatives considered
 

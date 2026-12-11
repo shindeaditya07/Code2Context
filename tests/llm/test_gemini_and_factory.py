@@ -273,7 +273,7 @@ def test_factory_builds_the_masking_stack_and_needs_a_key(monkeypatch: pytest.Mo
             project_id=UUID(int=1),
             agent_run_id=None,
         )
-    with pytest.raises(PermanentProviderError, match="only the gemini"):
+    with pytest.raises(PermanentProviderError, match="only gemini and openai_compat"):
         build_llm_client(
             settings(monkeypatch, LLM_PROVIDER="other", LLM_API_KEY="k"),
             recorder=InMemoryRecorder(),

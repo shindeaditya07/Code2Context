@@ -25,11 +25,14 @@ class Settings(BaseSettings):
     llm_provider: str = "gemini"
     llm_model: str = "gemini-3.5-flash"
     llm_api_key: SecretStr | None = None
+    llm_base_url: str | None = None  # openai_compat only (Ollama, vLLM, ...)
     llm_temperature: float = Field(default=0.2, ge=0, le=2)
     llm_timeout_seconds: float = Field(default=120.0, gt=0)
     llm_input_price_inr_per_1m: Decimal = Field(default=Decimal(0), ge=0)
     llm_output_price_inr_per_1m: Decimal = Field(default=Decimal(0), ge=0)
     embed_provider: str = "gemini"
+    embed_base_url: str | None = None
+    embed_api_key: SecretStr | None = None  # defaults to llm_api_key
     embed_model: str = "gemini-embedding-001"
     embed_dimensions: int = Field(default=768, gt=0)  # OQ-4: must match chunk.embedding
     embed_price_inr_per_1m: Decimal = Field(default=Decimal(0), ge=0)
