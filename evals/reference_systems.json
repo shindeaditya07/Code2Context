@@ -1,0 +1,16 @@
+[
+  {
+    "name": "jpetstore-6",
+    "role": "small",
+    "repository": "https://github.com/mybatis/jpetstore-6.git",
+    "commit": "015a0b4c074eaf139ebcbef9dbe80b99cf2841ae",
+    "licence": "Apache-2.0"
+  },
+  {
+    "name": "killbill",
+    "role": "large",
+    "repository": "https://github.com/killbill/killbill.git",
+    "commit": "e891cf3acf31b7aab9da27c1a8742b3246beda02",
+    "licence": "Apache-2.0"
+  }
+]
