@@ -46,9 +46,9 @@ Append ambiguities here instead of guessing (AGENTS.md section 0). Resolve by ed
 - **Raised:** Phase 1.5. **Cites:** `data-contract.md` Snapshot.
 - `line_count` says "non-excluded files only"; `file_count` says nothing. It counts every regular file in the input, including excluded ones, so excluded files stay visible. Say so in the contract or change it.
 
-## OQ-9. No local chat model for the no-egress mode
+## OQ-9. No local chat model for the no-egress mode (RESOLVED 2026-12-11)
 
 - **Raised:** Phase 1.6. **Cites:** `spec.md` section 17 and FR-20, BR-SEC-03, ADR 0003.
 - `EGRESS_MODE=none` now refuses the only implemented provider (Gemini), so agents cannot run in that mode. A local chat adapter (for example an OpenAI-compatible local server) is needed before the no-egress deployment is real. ADR 0004 covers local embeddings only.
 - Decide whether v1 ships a local chat adapter or documents no-egress as embeddings-and-retrieval only.
-- **Proposed resolution (2026-12-11, awaiting owner):** ship the `openai_compat` adapter (ADR 0003). Whether a given local model is good enough for agents is a separate, measured question (smoke script, then evals).
+- **Resolved 2026-12-11 (owner confirmed):** v1 ships the `openai_compat` adapter (ADR 0003). Whether a given local model is good enough for agents is a separate, measured question (smoke script, then evals).
