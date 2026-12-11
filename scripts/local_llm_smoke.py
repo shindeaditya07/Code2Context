@@ -12,6 +12,10 @@ import json
 import sys
 import time
 from collections.abc import Awaitable, Callable
+from pathlib import Path
+
+# Running a script by path puts scripts/ on sys.path, not the repo root.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from services.api.llm.factory import _provider, is_local_url
 from services.api.llm.types import LLMClient, ToolSpec, UserMessage
