@@ -52,3 +52,15 @@ Append ambiguities here instead of guessing (AGENTS.md section 0). Resolve by ed
 - `EGRESS_MODE=none` now refuses the only implemented provider (Gemini), so agents cannot run in that mode. A local chat adapter (for example an OpenAI-compatible local server) is needed before the no-egress deployment is real. ADR 0004 covers local embeddings only.
 - Decide whether v1 ships a local chat adapter or documents no-egress as embeddings-and-retrieval only.
 - **Resolved 2026-12-11 (owner confirmed):** v1 ships the `openai_compat` adapter (ADR 0003). Whether a given local model is good enough for agents is a separate, measured question (smoke script, then evals).
+
+## OQ-10. V8 is not a rejection, but the bad-findings corpus expects rejections
+
+- **Raised:** Phase 1.8. **Cites:** `spec.md` sections 11 and 19, `data-contract.md` Allowed combinations, BR-P-04.
+- V8 says the caller's `status` is ignored and a new finding is always Candidate. A finding that sends `status: Verified` is therefore not rejected, so it cannot be a row in a corpus whose rule is "every row must be rejected". `create_finding` also takes no `status` at all (`mcp-tool-contracts.md` section 4).
+- `bad_findings.jsonl` has no V8 rows. V8 should get a unit test in 3.1 (submitted status ignored, stored status Candidate), not a corpus row. Confirm, or say that a supplied `status` must be rejected instead (a stricter reading that changes V8).
+
+## OQ-11. "Inferred from naming, marked declared" is not caught by V10
+
+- **Raised:** Phase 1.8. **Cites:** `spec.md` section 11 V10, AGENTS.md section 10 (adversarial tests), BR section 7.7.
+- V10 only requires that a relationship payload carries `declared`. A relationship inferred from column names but sent with `declared: true` passes V10, and V7 passes too if the cited lines are real. AGENTS.md lists this case as a mandatory adversarial test.
+- A check could compare `declared: true` with the table's declared foreign keys in the schema server (Phase 2). Until someone decides, this case is caught only by the human Reviewer. Decide whether it becomes a new check (V11) in 3.1.

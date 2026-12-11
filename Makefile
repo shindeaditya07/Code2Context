@@ -21,9 +21,9 @@ test:
 	uv run pytest --cov=services/api/masking --cov=services/api/findings --cov=services/api/llm --cov-branch --cov-fail-under=95
 	cd apps/web && npm test && npm run build
 
-# Stub until 1.9 (eval harness).
+# No model calls. Seeded corpora and masking fixtures (spec section 19).
 eval-smoke:
-	uv run python scripts/stub_check.py eval-smoke "1.9 seeded corpora and eval harness"
+	uv run python -m evals.runner
 
 rules-check:
 	uv run python scripts/check_rules_sha.py
