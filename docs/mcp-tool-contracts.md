@@ -69,7 +69,7 @@ The schema server never returns row data. If the snapshot contains data files, t
 ### `create_finding(finding)`
 
 Input is the finding schema in `spec.md` section 5, without `id`, `status` or `snapshot_id`.
-Runs checks V1 to V10 (`spec.md` section 6). On success returns
+Runs checks V1 to V11 (`spec.md` section 6). On success returns
 `{id, status: "Candidate", matched_existing: bool}`.
 On failure raises `E_RULE_VIOLATION:V<n>` with a one-line explanation the agent can act on.
 
