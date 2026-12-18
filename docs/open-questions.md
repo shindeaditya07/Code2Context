@@ -19,7 +19,9 @@ Append ambiguities here instead of guessing (AGENTS.md section 0). Resolve by ed
 - **Raised:** Phase 1.1. **Cites:** `branching-and-environments.md` sections 3, 5, 6; `AGENTS.md` section 12.
 - The docs still describe nonprod and production. The project decided on one hosted environment, `staging`. `Settings.environment` still accepts all five values until the docs are edited.
 
-## OQ-4. Embedding vector dimension
+## OQ-4. Embedding vector dimension (RESOLVED 2026-12-18)
+
+- **Resolved 2026-12-18 (owner confirmed):** 768, with `embeddinggemma` locally and `gemini-embedding-001` requested at 768 when hosted. See ADR 0004.
 
 - **Raised:** Phase 1.3. **Cites:** `build-plan.md` 1.3, ADR 0004 (not yet written).
 - `chunk.embedding` is `vector(768)`. pgvector's HNSW and IVFFlat indexes accept at most 2000 dimensions, so the model's full default output may not be indexable. The column size must match whatever ADR 0004 chooses, including the local embedding model needed for `EGRESS_MODE=none` (spec FR-20). Changing it later is a new migration and a re-embed.

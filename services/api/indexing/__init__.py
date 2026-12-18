@@ -1,5 +1,18 @@
 """Chunking, embeddings and search (Phase 2)."""
 
+from .build import IndexBuild, build_chunks
 from .chunker import ChunkDraft, chunk_file
+from .embedder import Embedder, LLMEmbedder
+from .errors import EmbeddingError, IndexingError, SourceReadError
 
-__all__ = ["ChunkDraft", "chunk_file"]
+__all__ = [
+    "ChunkDraft",
+    "Embedder",
+    "EmbeddingError",
+    "IndexBuild",
+    "IndexingError",
+    "LLMEmbedder",
+    "SourceReadError",
+    "build_chunks",
+    "chunk_file",
+]

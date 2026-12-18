@@ -1,6 +1,6 @@
 # Indexing
 
-**Status:** 2.1 chunking only. Embeddings (2.2), hybrid search (2.3) and the MCP servers (2.4, 2.5) are not built. Spec: `spec.md` section 7, FR-3.
+**Status:** 2.1 chunking and 2.2 embeddings and index. Hybrid search (2.3) and the MCP servers (2.4, 2.5) are not built. Spec: `spec.md` section 7, FR-3.
 
 ## Chunking (`services/api/indexing/chunker.py`)
 
@@ -20,3 +20,13 @@ A method or class header over 200 lines is split into windows that keep its symb
 - SQL is parsed with sqlglot's default dialect. Vendor-specific DDL that does not parse becomes windows, not an error.
 - For `CREATE INDEX`, the symbol is the table, not the index name.
 - Chunk text is unmasked here. Masking (BR-SEC-01) is applied before storage and embedding, in 2.2.
+
+## Embeddings and the index (2.2, ADR 0004)
+
+- `Embedder` is the interface; `LLMEmbedder` implements it over `LLMClient.embed`, so local (`openai_compat`) versus hosted (Gemini) is configuration only. It checks the vector count, the dimension (768) and finite values, and raises `EmbeddingError` otherwise: no partial or padded vectors. The test fake is an `LLMEmbedder` over `FakeLLMClient`.
+- `build_chunks` reads each analysed file from the read-only store, decodes it with the stored `File.encoding`, refuses a file whose recomputed hash differs from the manifest, chunks it, masks each chunk, and only then embeds the masked text. Any failure stops the build; there is no partial index.
+- `content_hash` is of the unmasked line range, so evidence still verifies; `text` is masked. They differ in content only where a secret was masked.
+- `replace_chunks` replaces one snapshot's chunks inside the caller's transaction; `record_masking` stores counts by type, never values.
+- Search columns (migration `0004`): a generated `tsv` (full-text, `simple` config), a GIN index on it, an HNSW cosine index on the embedding, and a btree on `snapshot_id`.
+- Full-text normalisation: camel case, `.` and `_` are split into words before indexing. Without it Postgres keeps `OrderService.cancel` as one token and a search for `cancel` finds nothing (found by a test). The 2.3 query side must apply the same normalisation to the query text.
+- Known limit: an HNSW index is global, so a query filtered to one snapshot can return fewer than k rows when other snapshots dominate the nearest neighbours. 2.3 must check this on the pinned pgvector version and fall back to an exact scan scoped by `snapshot_id` if needed.
