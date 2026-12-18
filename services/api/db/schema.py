@@ -9,7 +9,7 @@ from typing import Any, get_args
 
 import sqlalchemy as sa
 from pgvector.sqlalchemy import Vector
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR, UUID
 
 from services.api.models.findings import Agent, Confidence, Kind, ReviewDecision, Status
 from services.api.models.runs import AgentRunStatus
@@ -17,6 +17,10 @@ from services.api.models.snapshot import ChunkKind, Encoding, ExcludedReason, So
 
 # 768 fits pgvector's 2000-dimension limit for HNSW/IVFFlat indexes. Open question OQ-4.
 EMBEDDING_DIM = 768
+CHUNK_TSV_EXPRESSION = (
+    "to_tsvector('simple', translate(regexp_replace(coalesce(symbol, '') || ' ' || text, "
+    r"'([a-z0-9])([A-Z])', '\1 \2', 'g'), '._', '  '))"
+)
 
 metadata = sa.MetaData(
     naming_convention={
@@ -113,12 +117,24 @@ chunk = sa.Table(
     sa.Column("content_hash", sa.Text, nullable=False),
     sa.Column("text", sa.Text, nullable=False),  # masked before storage (BR-SEC-01)
     sa.Column("embedding", Vector(EMBEDDING_DIM)),
+    # Keyword search (spec section 12): 'simple' config, because code is not English prose.
+    # Camel case, '.' and '_' are split into words first; otherwise Postgres keeps
+    # "OrderService.cancel" as one token and a search for "cancel" finds nothing.
+    sa.Column("tsv", TSVECTOR, sa.Computed(CHUNK_TSV_EXPRESSION, persisted=True)),
     sa.ForeignKeyConstraint(
         ["snapshot_id", "file_path"], ["file.snapshot_id", "file.path"], ondelete="CASCADE"
     ),
     _enum_check("kind", "kind", get_args(ChunkKind)),
     sa.CheckConstraint("start_line >= 1 AND start_line <= end_line", name="line_range"),
     sa.CheckConstraint(r"content_hash ~ '^sha256:[0-9a-f]{64}$'", name="hash_format"),
+    sa.Index("ix_chunk_snapshot_id", "snapshot_id"),
+    sa.Index("ix_chunk_tsv", "tsv", postgresql_using="gin"),
+    sa.Index(
+        "ix_chunk_embedding",
+        "embedding",
+        postgresql_using="hnsw",
+        postgresql_ops={"embedding": "vector_cosine_ops"},
+    ),
 )
 
 run = sa.Table(

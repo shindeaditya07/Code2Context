@@ -55,8 +55,8 @@ Agents, the artifact renderer and the UI may cite **only fields that exist here*
 | `kind` | enum | `class` \| `method` \| `function` \| `sql_object` \| `window` |
 | `symbol` | string \| null | |
 | `start_line`, `end_line` | integer | |
-| `content_hash` | string | Of the line range. Re-reading the range from the file must reproduce the chunk text exactly. |
-| `text` | string | Masked. |
+| `content_hash` | string | Of the unmasked line range, so evidence still verifies against the snapshot. Re-reading the range from the file reproduces the chunk text exactly, except where masking replaced a secret. |
+| `text` | string | Masked (BR-SEC-01). |
 | `embedding` | vector | Stored in `pgvector`. |
 
 ## Finding
