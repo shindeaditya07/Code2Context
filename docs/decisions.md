@@ -22,3 +22,9 @@ AGENTS.md section 3 requires a short reason for every new dependency.
 
 - **tree-sitter** and **tree-sitter-java**: the parser and Java grammar the spec names for symbol-level chunks (`spec.md` section 7). Used only in `services/api/indexing/chunker.py`. Pre-built wheels, no compiler needed on Windows.
 - **sqlglot**: the DDL parser the spec names for chunking and, later, the `schema` server (2.5). Used here to split statements and name the table in a `CREATE` or `ALTER`.
+
+## Phase 2.4
+
+- **mcp** (pinned `<2`): the official Python MCP SDK for the `code-index` server (contract section 1 imports `FastMCP` from `mcp.server.fastmcp`). mcp 2.x renamed it to `MCPServer`; the pin keeps the code and the contract document consistent. Lift it when the contract is updated.
+- **regex**: used only by `grep_code`. The standard `re` cannot be interrupted, so one pathological pattern could stall the server (BR-OR-05 spirit, AGENTS.md section 4.1 "explicit timeout"). `regex` takes a per-call timeout, which is enforced at 0.25 s.
+- **types-regex** (dev): type stubs so `mypy --strict` stays clean.
