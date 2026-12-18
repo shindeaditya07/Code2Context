@@ -80,11 +80,10 @@ def _make(
     lines: list[str], kind: ChunkKind, symbol: str | None, start: int, end: int
 ) -> ChunkDraft:
     body = "\n".join(lines[start - 1 : end])
-    # hash_range, not hash_text(body): a range ending on a blank line must hash like the evidence
-    # check does, which reads the range out of the whole file.
-    return ChunkDraft(
-        kind, symbol, start, end, body, evidence.hash_range("\n".join(lines), start, end)
-    )
+    # hash_line_range, not hash_text(body): a range ending on a blank line must hash like the
+    # evidence check does. Joining and re-splitting the lines would drop a final blank line, so the
+    # already split lines are hashed directly.
+    return ChunkDraft(kind, symbol, start, end, body, evidence.hash_line_range(lines, start, end))
 
 
 def _windows(

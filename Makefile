@@ -1,5 +1,5 @@
 # Single entry point for dev tasks (AGENTS.md section 2). Needs GNU make, uv, npm, docker.
-.PHONY: up down migrate lint test eval-smoke rules-check build fetch-refsys mcp-inspect
+.PHONY: up down migrate lint test eval-smoke rules-check build fetch-refsys mcp-inspect eval-retrieval
 
 up:
 	docker compose up --build
@@ -42,3 +42,10 @@ fetch-refsys:
 SERVER ?= code_index
 mcp-inspect:
 	npx @modelcontextprotocol/inspector uv run python -m services.mcp.$(SERVER)
+
+# Retrieval hit@5 on a reference system (needs make fetch-refsys, a migrated DATABASE_URL and
+# adopted labels). EMBEDDER=fake is a wiring check only; the default uses the configured model, and
+# a hosted one needs MAX_COST_INR. Everything is rolled back; no index is kept.
+EMBEDDER ?= configured
+eval-retrieval:
+	uv run python -m evals.retrieval --embedder $(EMBEDDER) $(if $(MAX_COST_INR),--max-cost-inr $(MAX_COST_INR))
