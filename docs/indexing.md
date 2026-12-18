@@ -1,6 +1,6 @@
 # Indexing
 
-**Status:** 2.1 chunking and 2.2 embeddings and index. Hybrid search (2.3) and the MCP servers (2.4, 2.5) are not built. Spec: `spec.md` section 7, FR-3.
+**Status:** 2.1 chunking, 2.2 embeddings and index, 2.3 hybrid search. The MCP servers (2.4, 2.5) are not built. Spec: `spec.md` section 7, FR-3.
 
 ## Chunking (`services/api/indexing/chunker.py`)
 
@@ -29,4 +29,15 @@ A method or class header over 200 lines is split into windows that keep its symb
 - `replace_chunks` replaces one snapshot's chunks inside the caller's transaction; `record_masking` stores counts by type, never values.
 - Search columns (migration `0004`): a generated `tsv` (full-text, `simple` config), a GIN index on it, an HNSW cosine index on the embedding, and a btree on `snapshot_id`.
 - Full-text normalisation: camel case, `.` and `_` are split into words before indexing. Without it Postgres keeps `OrderService.cancel` as one token and a search for `cancel` finds nothing (found by a test). The 2.3 query side must apply the same normalisation to the query text.
-- Known limit: an HNSW index is global, so a query filtered to one snapshot can return fewer than k rows when other snapshots dominate the nearest neighbours. 2.3 must check this on the pinned pgvector version and fall back to an exact scan scoped by `snapshot_id` if needed.
+- An HNSW index is global, so a query filtered to one snapshot can return fewer than k rows when other snapshots hold the nearest neighbours. Search therefore does an exact scan inside the snapshot (see 2.3). The HNSW index exists but search does not use it yet.
+
+## Hybrid search (2.3, `services/api/indexing/search.py`)
+
+`hybrid_search(conn, embedder, snapshot_id, query, limit=10)` returns `SearchHit`s: chunk id, file, line range, kind, symbol, the already-masked chunk text, a fused score and `matched_by` (`keyword`, `vector` or `both`). Never whole files.
+
+- **Keyword ranker:** the query is split like the index (camel case, `.`, `_`), lower-cased, stripped of a short English stop list, and OR-ed into a `to_tsquery('simple', ...)`; chunks are ranked by `ts_rank_cd`. A query of only stop words skips this ranker.
+- **Vector ranker:** the query is masked (BR-SEC-01), embedded, and ranked by cosine distance with an **exact scan inside the snapshot**. Adding `0.0` to the distance keeps the planner off the global HNSW index, which can return too few rows under a `snapshot_id` filter. A test with a crowded neighbouring snapshot covers this. The cost is a scan of one snapshot's chunks per query; revisit if a large snapshot makes it slow.
+- **Fusion:** reciprocal rank fusion, `score = sum 1 / (60 + rank)`, over up to 50 candidates per ranker. Ties keep ranker order, so results are deterministic.
+- **Scope:** every query filters on `snapshot_id`; a chunk of another snapshot is never returned.
+
+Known limits: the stop list is English only; the OR query can return many weak keyword matches for a long question (RRF damps this); retrieval quality is not measured until 2.6.
