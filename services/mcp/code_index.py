@@ -11,9 +11,8 @@ shown to the model: changing one increments the agent version (BR-CC-01).
 """
 
 import asyncio
-import json
 import re
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -22,7 +21,7 @@ from uuid import UUID, uuid4
 
 import regex
 from mcp.server.fastmcp import FastMCP
-from mcp.types import CallToolResult, TextContent
+from mcp.types import CallToolResult
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
 
@@ -31,7 +30,6 @@ from services.api.findings import evidence
 from services.api.indexing import Embedder, LLMEmbedder, hybrid_search
 from services.api.ingest.errors import UnsafeInputError
 from services.api.ingest.paths import resolve_inside
-from services.api.ingest.store import snapshot_dir
 from services.api.llm.db_recorder import DbCallRecorder
 from services.api.llm.factory import build_llm_client, check_egress
 from services.api.llm.resilience import CircuitBreaker
@@ -40,15 +38,12 @@ from services.api.settings import Settings
 
 from .common import (
     DEFAULT_LIMIT,
-    CodedToolError,
     bounded_limit,
-    finish,
     invalid_range,
     limit_exceeded,
-    log_tool_call,
     not_found,
-    parse_uuid,
 )
+from .runtime import Scope, respond, run_tool
 
 MAX_FILE_LINES = 400  # get_file, contract section 2
 MAX_SEARCH_K = 20
@@ -72,100 +67,6 @@ class CodeIndexContext:
     new_id: Callable[[], UUID] = uuid4
 
 
-@dataclass(frozen=True)
-class _Scope:
-    project_id: UUID
-    agent_run_id: UUID
-    snapshot_id: str
-    root: Path
-
-
-async def _scope(
-    conn: AsyncConnection, ctx: CodeIndexContext, snapshot_id: str, agent_run_id: str
-) -> _Scope:
-    run_id = parse_uuid(agent_run_id, "agent_run_id")
-    snap = (
-        await conn.execute(
-            select(t.snapshot.c.project_id).where(t.snapshot.c.snapshot_id == snapshot_id)
-        )
-    ).first()
-    if snap is None:
-        raise not_found(f"snapshot {snapshot_id}")
-    run = (
-        await conn.execute(
-            select(t.agent_run.c.agent_run_id).where(t.agent_run.c.agent_run_id == run_id)
-        )
-    ).first()
-    if run is None:
-        raise not_found("agent run")
-    root = snapshot_dir(ctx.store_root, snapshot_id) / "tree"  # layout: store.py
-    return _Scope(snap.project_id, run_id, snapshot_id, root)
-
-
-async def _run_tool(
-    ctx: CodeIndexContext,
-    tool: str,
-    snapshot_id: str,
-    agent_run_id: str,
-    body: Callable[
-        [AsyncConnection, _Scope], Awaitable[tuple[dict[str, Any], list[dict[str, Any]]]]
-    ],
-) -> dict[str, Any]:
-    """Run one tool: resolve scope, run the body, log coverage, mask and cap the result.
-
-    A failing tool is logged with its error code, in its own transaction so the log survives the
-    rollback of the tool's work.
-    """
-    scope: _Scope | None = None
-    try:
-        async with ctx.engine.begin() as conn:
-            scope = await _scope(conn, ctx, snapshot_id, agent_run_id)
-            result, ranges = await body(conn, scope)
-            result = {"snapshot_id": snapshot_id, **result}
-            finished = finish(result)  # masks and enforces the size cap before anything is logged
-            await log_tool_call(
-                conn,
-                project_id=scope.project_id,
-                agent_run_id=scope.agent_run_id,
-                snapshot_id=snapshot_id,
-                tool=tool,
-                ranges=ranges,
-                error_code=None,
-                now=ctx.now,
-                new_id=ctx.new_id,
-            )
-            return finished
-    except CodedToolError as exc:
-        await _log_failure(ctx, scope, tool, snapshot_id, exc.code)
-        raise
-    except Exception:
-        # Fail closed with a fixed message: an unexpected error text could carry a path, a query or
-        # source text out to the model (AGENTS.md section 3).
-        await _log_failure(ctx, scope, tool, snapshot_id, "E_UNAVAILABLE")
-        raise CodedToolError(
-            "E_UNAVAILABLE", "the tool could not complete; retry or continue without it"
-        ) from None
-
-
-async def _log_failure(
-    ctx: CodeIndexContext, scope: "_Scope | None", tool: str, snapshot_id: str, code: str
-) -> None:
-    if scope is None:  # unknown snapshot or run: there is nothing valid to attach the row to
-        return
-    async with ctx.engine.begin() as conn:
-        await log_tool_call(
-            conn,
-            project_id=scope.project_id,
-            agent_run_id=scope.agent_run_id,
-            snapshot_id=snapshot_id,
-            tool=tool,
-            ranges=[],
-            error_code=code,
-            now=ctx.now,
-            new_id=ctx.new_id,
-        )
-
-
 # --- list_files -------------------------------------------------------------------------------
 
 
@@ -181,7 +82,7 @@ async def list_files(
     bounded_limit(limit)
 
     async def body(
-        conn: AsyncConnection, scope: _Scope
+        conn: AsyncConnection, scope: Scope
     ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         query = select(
             t.file.c.path, t.file.c.language, t.file.c.line_count, t.file.c.excluded_reason
@@ -204,7 +105,7 @@ async def list_files(
         ]
         return {"files": files, "truncated": len(rows) > limit}, []  # lists no source lines
 
-    return await _run_tool(ctx, "list_files", snapshot_id, agent_run_id, body)
+    return await run_tool(ctx, "list_files", snapshot_id, agent_run_id, body)
 
 
 # --- search_code ------------------------------------------------------------------------------
@@ -225,7 +126,7 @@ async def search_code(
         raise invalid_range("query is empty")
 
     async def body(
-        conn: AsyncConnection, scope: _Scope
+        conn: AsyncConnection, scope: Scope
     ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         embedder = ctx.embedder_for(scope.project_id, scope.agent_run_id)
         hits = await hybrid_search(
@@ -266,7 +167,7 @@ async def search_code(
         ]
         return {"results": results}, ranges
 
-    return await _run_tool(ctx, "search_code", snapshot_id, agent_run_id, body)
+    return await run_tool(ctx, "search_code", snapshot_id, agent_run_id, body)
 
 
 # --- get_file ---------------------------------------------------------------------------------
@@ -285,7 +186,7 @@ async def get_file(
     end_line: int | None = None,
 ) -> dict[str, Any]:
     async def body(
-        conn: AsyncConnection, scope: _Scope
+        conn: AsyncConnection, scope: Scope
     ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         row = (
             await conn.execute(
@@ -324,7 +225,7 @@ async def get_file(
         }
         return result, [{"file": row.path, "start_line": start, "end_line": end}]
 
-    return await _run_tool(ctx, "get_file", snapshot_id, agent_run_id, body)
+    return await run_tool(ctx, "get_file", snapshot_id, agent_run_id, body)
 
 
 # --- get_symbol -------------------------------------------------------------------------------
@@ -353,7 +254,7 @@ async def get_symbol(
         raise invalid_range("name is empty")
 
     async def body(
-        conn: AsyncConnection, scope: _Scope
+        conn: AsyncConnection, scope: Scope
     ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         symbol = t.chunk.c.symbol
         query = select(
@@ -391,7 +292,7 @@ async def get_symbol(
             ranges.append({"file": r.file_path, "start_line": line, "end_line": line})
         return {"matches": matches}, ranges
 
-    return await _run_tool(ctx, "get_symbol", snapshot_id, agent_run_id, body)
+    return await run_tool(ctx, "get_symbol", snapshot_id, agent_run_id, body)
 
 
 # --- grep_code --------------------------------------------------------------------------------
@@ -433,7 +334,7 @@ async def grep_code(
         mode = "literal"
 
     async def body(
-        conn: AsyncConnection, scope: _Scope
+        conn: AsyncConnection, scope: Scope
     ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         query = select(t.file.c.path, t.file.c.encoding).where(
             t.file.c.snapshot_id == scope.snapshot_id,
@@ -464,23 +365,10 @@ async def grep_code(
         ]
         return {"matches": matches, "truncated": truncated, "mode": mode}, ranges
 
-    return await _run_tool(ctx, "grep_code", snapshot_id, agent_run_id, body)
+    return await run_tool(ctx, "grep_code", snapshot_id, agent_run_id, body)
 
 
 # --- server -----------------------------------------------------------------------------------
-
-
-async def _respond(call: Awaitable[dict[str, Any]]) -> CallToolResult:
-    """Return coded errors as the tool result itself, so the text begins with the code
-    (mcp-tool-contracts.md section 1); FastMCP would otherwise prefix its own wording."""
-    try:
-        result = await call
-    except CodedToolError as exc:
-        return CallToolResult(content=[TextContent(type="text", text=str(exc))], isError=True)
-    return CallToolResult(
-        content=[TextContent(type="text", text=json.dumps(result, ensure_ascii=False))],
-        structuredContent=result,
-    )
 
 
 def create_server(ctx: CodeIndexContext) -> FastMCP:
@@ -500,7 +388,7 @@ def create_server(ctx: CodeIndexContext) -> FastMCP:
         reason. Excluded files (binary, generated, minified, vendored) appear only when
         include_excluded is true. Default limit 50, maximum 200; truncated is true when more
         exist."""
-        return await _respond(
+        return await respond(
             list_files(
                 ctx, snapshot_id, agent_run_id, path_prefix, language, include_excluded, limit
             )
@@ -518,7 +406,7 @@ def create_server(ctx: CodeIndexContext) -> FastMCP:
         """Hybrid keyword and embedding search over the snapshot's code chunks. Returns up to k
         (maximum 20) results with path, symbol, line range, score, the chunk text and its content
         hash. Use grep_code instead for an exact string such as a URL, queue name or config key."""
-        return await _respond(
+        return await respond(
             search_code(ctx, snapshot_id, agent_run_id, query, k, path_prefix, language)
         )
 
@@ -533,7 +421,7 @@ def create_server(ctx: CodeIndexContext) -> FastMCP:
         """Read lines of one file (1-based, inclusive). At most 400 lines per call; larger ranges
         fail with E_LIMIT. Returns the text and the content hash of exactly the returned range,
         which can be cited directly as evidence."""
-        return await _respond(get_file(ctx, snapshot_id, agent_run_id, path, start_line, end_line))
+        return await respond(get_file(ctx, snapshot_id, agent_run_id, path, start_line, end_line))
 
     @server.tool(name="get_symbol")
     async def get_symbol_tool(
@@ -544,7 +432,7 @@ def create_server(ctx: CodeIndexContext) -> FastMCP:
     ) -> CallToolResult:
         """Find classes, methods and functions by name (a bare name such as cancel also matches
         OrderService.cancel). Returns path, kind, signature and line range for each match."""
-        return await _respond(get_symbol(ctx, snapshot_id, agent_run_id, name, kind))
+        return await respond(get_symbol(ctx, snapshot_id, agent_run_id, name, kind))
 
     @server.tool(name="grep_code")
     async def grep_code_tool(
@@ -557,9 +445,7 @@ def create_server(ctx: CodeIndexContext) -> FastMCP:
         """Exact or regular-expression match over the non-excluded files, one line at a time.
         Returns path, line number and line text. A pattern that is not a valid regular expression is
         matched as plain text (mode literal). Pattern limit 200 characters."""
-        return await _respond(
-            grep_code(ctx, snapshot_id, agent_run_id, pattern, path_prefix, limit)
-        )
+        return await respond(grep_code(ctx, snapshot_id, agent_run_id, pattern, path_prefix, limit))
 
     return server
 

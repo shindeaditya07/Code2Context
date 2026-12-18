@@ -21,6 +21,7 @@ from sqlglot import exp
 from tree_sitter import Language, Node, Parser
 
 from services.api.findings import evidence
+from services.api.indexing.sqlsplit import split_statements
 from services.api.models.snapshot import ChunkKind
 
 WINDOW_LINES = 60
@@ -186,41 +187,18 @@ def _java_type(node: Node, lines: list[str], prefix: str) -> list[ChunkDraft]:
 
 
 def _chunk_sql(lines: list[str]) -> list[ChunkDraft] | None:
-    source = "\n".join(lines)
-    try:
-        tokens = sqlglot.tokenize(source)
-    except sqlglot_errors.SqlglotError:
+    statements = split_statements("\n".join(lines))
+    if statements is None:
         return None
-    cuts = [t.start for t in tokens if t.token_type.name == "SEMICOLON"]
-    # Statement spans as (first_char, last_char) offsets; the last statement may lack a semicolon.
-    spans: list[tuple[int, int]] = []
-    begin = 0
-    for cut in cuts:
-        spans.append((begin, cut))
-        begin = cut + 1
-    if source[begin:].strip():
-        spans.append((begin, len(source) - 1))
-
-    def line_of(offset: int) -> int:
-        return source.count("\n", 0, offset) + 1
-
     out: list[ChunkDraft] = []
-    covered_to = 0  # last line already assigned
-    for first_char, last_char in spans:
-        statement = source[first_char : last_char + 1]
-        stripped = statement.lstrip()
-        if not stripped.strip(";").strip():
-            continue
-        start = max(line_of(first_char + len(statement) - len(stripped)), covered_to + 1)
-        end = line_of(last_char)
-        parsed = _parse_ddl(statement)
-        if start > end:
-            continue
+    for statement in statements:
+        parsed = _parse_ddl(statement.text)
         if parsed is None:
-            out.extend(_windows(lines, start, end, None))
+            out.extend(_windows(lines, statement.start_line, statement.end_line, None))
         else:
-            out.extend(_bounded(lines, "sql_object", parsed, start, end))
-        covered_to = end
+            out.extend(
+                _bounded(lines, "sql_object", parsed, statement.start_line, statement.end_line)
+            )
     return out or None
 
 
