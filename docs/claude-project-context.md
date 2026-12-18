@@ -63,7 +63,7 @@ Per-feature docs (auth, ingestion, findings, evals, metrics) are written when ea
 
 - Phase: 1 (not started)
 - Branch: none yet
-- Reference systems: jpetstore-6 (small) and killbill (large), pinned in `evals/reference_systems.json`; ground truth not yet labelled (`reference-systems.md`)
+- Reference systems: jpetstore-6 (small) and killbill (large), pinned in `evals/reference_systems.json`; jpetstore-6 ground truth labelled (21 rules, 2026-12-18); killbill not yet (`reference-systems.md`)
 - Open decisions: `spec.md` section 23, `build-plan.md` Open Items
 
 ## Glossary
