@@ -41,3 +41,14 @@ A method or class header over 200 lines is split into windows that keep its symb
 - **Scope:** every query filters on `snapshot_id`; a chunk of another snapshot is never returned.
 
 Known limits: the stop list is English only; the OR query can return many weak keyword matches for a long question (RRF damps this); retrieval quality is not measured until 2.6.
+
+## `code-index` MCP server (2.4, `services/mcp/code_index.py`)
+
+Five read-only tools over stdio: `list_files`, `search_code`, `get_file`, `get_symbol`, `grep_code` (contract section 2). `search_code` uses `hybrid_search`, now scoped by `path_prefix` and `language` before ranking.
+
+- **Errors:** every error is a tool result with `isError` whose text starts with the code. Tools return `CallToolResult` directly, because FastMCP otherwise prefixes its own wording ("Error executing tool ...") and the contract requires the code first. The code list is extended with `E_UNAVAILABLE` (unexpected failure; the message is fixed and carries no internal detail, the class is logged). This extends contract section 1 and should be added there.
+- **Masking is last:** every string in a result is masked (BR-SEC-01) and the whole result is capped at 200,000 characters (`E_LIMIT`). `get_file`'s `content_hash` is of the unmasked range (`evidence.hash_range`), so it verifies as evidence while the returned text is masked.
+- **Coverage:** every call writes a `tool_call_log` row (tool, run, result counts, error code). A query embedding writes a `model_call` row through `DbCallRecorder`.
+- **Limits:** `get_file` 400 lines, `search_code` k 1 to 20, list/grep default 50 and maximum 200, grep pattern 200 characters, grep per-call timeout 0.25 s (`E_LIMIT`). An invalid regular expression is matched as plain text and the result says `mode: "literal"`.
+- **Paths:** validated against the snapshot root; an excluded or unknown file is `E_NOT_FOUND`, so a probe reveals nothing about excluded content.
+- **Not yet done:** the orchestrator wrapper that hides `snapshot_id` and `agent_run_id` from the model (Phase 3); `make mcp-inspect` is added when the second server exists (2.5).

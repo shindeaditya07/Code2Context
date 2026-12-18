@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Literal
 from uuid import UUID
 
-from sqlalchemy import Float, cast, func, literal, select
+from sqlalchemy import ColumnElement, Float, cast, func, literal, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from services.api.db import schema as t
@@ -87,17 +87,24 @@ async def hybrid_search(
     *,
     limit: int = DEFAULT_LIMIT,
     candidates: int = DEFAULT_CANDIDATES,
+    path_prefix: str | None = None,
+    language: str | None = None,
 ) -> list[SearchHit]:
-    """Top `limit` chunks of one snapshot for a natural-language or identifier query."""
+    """Top `limit` chunks of one snapshot for a natural-language or identifier query.
+
+    `path_prefix` and `language` narrow the search before ranking, so `limit` results are still
+    returned when enough chunks match, instead of filtering a top-k afterwards.
+    """
     if not 1 <= limit <= MAX_LIMIT:
         raise ValueError(f"limit must be between 1 and {MAX_LIMIT}")
     if candidates < limit:
         candidates = limit
     terms = keyword_terms(query)
-    keyword_ids = await _keyword_ids(conn, snapshot_id, terms, candidates) if terms else []
+    scope = _scope(snapshot_id, path_prefix, language)
+    keyword_ids = await _keyword_ids(conn, scope, terms, candidates) if terms else []
     # BR-SEC-01: the query is masked before it reaches an embedder, like any other model input.
     vectors = await embedder.embed([mask_text(query).text])
-    vector_ids = await _vector_ids(conn, snapshot_id, vectors[0], candidates)
+    vector_ids = await _vector_ids(conn, scope, vectors[0], candidates)
 
     fused = rrf_fuse([keyword_ids, vector_ids])[:limit]
     if not fused:
@@ -138,8 +145,26 @@ async def hybrid_search(
     return hits
 
 
+def _scope(
+    snapshot_id: str, path_prefix: str | None, language: str | None
+) -> list[ColumnElement[bool]]:
+    """WHERE conditions common to both rankers. Always includes the snapshot."""
+    conditions: list[ColumnElement[bool]] = [t.chunk.c.snapshot_id == snapshot_id]
+    if path_prefix:
+        conditions.append(t.chunk.c.file_path.startswith(path_prefix, autoescape=True))
+    if language:
+        conditions.append(
+            t.chunk.c.file_path.in_(
+                select(t.file.c.path).where(
+                    t.file.c.snapshot_id == snapshot_id, t.file.c.language == language
+                )
+            )
+        )
+    return conditions
+
+
 async def _keyword_ids(
-    conn: AsyncConnection, snapshot_id: str, terms: Sequence[str], limit: int
+    conn: AsyncConnection, scope: Sequence[ColumnElement[bool]], terms: Sequence[str], limit: int
 ) -> list[UUID]:
     # OR of the terms: a question rarely repeats every word of the chunk. Ranking by cover density
     # puts chunks that match more, closer terms first. Terms are [a-z0-9] only (see keyword_terms)
@@ -148,7 +173,7 @@ async def _keyword_ids(
     rank = func.ts_rank_cd(t.chunk.c.tsv, tsquery)
     result = await conn.execute(
         select(t.chunk.c.chunk_id)
-        .where(t.chunk.c.snapshot_id == snapshot_id, t.chunk.c.tsv.op("@@")(tsquery))
+        .where(*scope, t.chunk.c.tsv.op("@@")(tsquery))
         .order_by(rank.desc(), t.chunk.c.file_path, t.chunk.c.start_line)
         .limit(limit)
     )
@@ -156,7 +181,7 @@ async def _keyword_ids(
 
 
 async def _vector_ids(
-    conn: AsyncConnection, snapshot_id: str, vector: Sequence[float], limit: int
+    conn: AsyncConnection, scope: Sequence[ColumnElement[bool]], vector: Sequence[float], limit: int
 ) -> list[UUID]:
     # Exact scan inside the snapshot, on purpose. Adding 0.0 stops the planner from using the global
     # HNSW index, which can return fewer than `limit` rows once a snapshot filter is applied
@@ -165,7 +190,7 @@ async def _vector_ids(
     distance = cast(t.chunk.c.embedding.cosine_distance(list(vector)), Float) + 0.0
     result = await conn.execute(
         select(t.chunk.c.chunk_id)
-        .where(t.chunk.c.snapshot_id == snapshot_id, t.chunk.c.embedding.is_not(None))
+        .where(*scope, t.chunk.c.embedding.is_not(None))
         .order_by(distance, t.chunk.c.file_path, t.chunk.c.start_line)
         .limit(limit)
     )

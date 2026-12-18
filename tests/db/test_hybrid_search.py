@@ -4,8 +4,10 @@ import uuid
 from collections.abc import Sequence
 
 import pytest
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from services.api.db import schema as t
 from services.api.indexing import LLMEmbedder, hybrid_search
 from services.api.indexing.store import replace_chunks
 from services.api.llm.fake import FakeLLMClient
@@ -178,5 +180,34 @@ def test_a_crowded_neighbouring_snapshot_does_not_starve_the_filtered_search(
         hits = await hybrid_search(conn, EMB, SNAP, "the query", limit=3)
         assert len(hits) == 3
         assert all(h.symbol and h.symbol.startswith("Mine.") for h in hits)
+
+    in_tx(body)
+
+
+def test_path_prefix_and_language_narrow_before_ranking(migrated: None) -> None:
+    async def body(conn: AsyncConnection) -> None:
+        await make_snapshot(conn)
+        await add_file(conn, "src/A.java")
+        await add_file(conn, "db/s.sql")
+        await conn.execute(
+            update(t.file).where(t.file.c.path == "src/A.java").values(language="java")
+        )
+        await conn.execute(update(t.file).where(t.file.c.path == "db/s.sql").values(language="sql"))
+        await put(
+            conn,
+            SNAP,
+            [
+                ("src/A.java", "A.order", "order table", "order table"),
+                ("db/s.sql", "orders", "order table", "order table"),
+            ],
+        )
+        everything = await hybrid_search(conn, EMB, SNAP, "order table")
+        assert {h.file_path for h in everything} == {"src/A.java", "db/s.sql"}
+        only_db = await hybrid_search(conn, EMB, SNAP, "order table", path_prefix="db/")
+        assert [h.file_path for h in only_db] == ["db/s.sql"]
+        only_java = await hybrid_search(conn, EMB, SNAP, "order table", language="java")
+        assert [h.file_path for h in only_java] == ["src/A.java"]
+        # a LIKE wildcard in the prefix is a literal, not a pattern
+        assert await hybrid_search(conn, EMB, SNAP, "order table", path_prefix="%") == []
 
     in_tx(body)
