@@ -7,19 +7,33 @@ sha256 of the UTF-8 text of the range, CRLF normalised to LF, no trailing newlin
 
 import hashlib
 
+from services.api.models.snapshot import Encoding
+
 HASH_PREFIX = "sha256:"
 
 
-def decode_source(data: bytes) -> str:
-    """Decode a source file. UTF-8 (BOM allowed) first; legacy Java and SQL are often Latin-1.
+def detect_encoding(data: bytes) -> Encoding:
+    """Pick how to decode a source file, once, at ingest (OQ-7).
 
-    Deterministic: the same bytes always give the same text, so the same hash. OQ-7 records that the
-    original encoding is not stored.
+    UTF-8 (BOM allowed), then cp1252, then Latin-1 for files that use the five bytes cp1252 leaves
+    undefined. The result is stored on the File row; readers pass it back to `decode_source` and
+    never detect again, so a later change here cannot alter an existing snapshot.
     """
     try:
-        return data.decode("utf-8-sig")
+        data.decode("utf-8-sig")
+        return "utf-8"
     except UnicodeDecodeError:
-        return data.decode("latin-1")
+        pass
+    try:
+        data.decode("cp1252")
+        return "cp1252"
+    except UnicodeDecodeError:
+        return "latin-1"
+
+
+def decode_source(data: bytes, encoding: Encoding) -> str:
+    """Decode with the stored encoding: same bytes and encoding give the same text and hash."""
+    return data.decode("utf-8-sig" if encoding == "utf-8" else encoding)
 
 
 def normalize_newlines(text: str) -> str:

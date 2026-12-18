@@ -39,4 +39,4 @@ Absolute paths, `..`, NUL bytes, duplicate paths, links and special files inside
 - Read-only is enforced with file permissions. A process running as root, or any other writer with permission, can still change files; the application never does. The test that tries a real write is skipped for root and runs in CI.
 - On Windows, only the read-only file attribute applies; directory permissions are not enforced.
 - Staging directories (`.staging-*`) left by a crash are not swept yet.
-- See OQ-7 (encoding) and OQ-8 (`file_count`) in `open-questions.md`.
+- Each file's decoding is chosen once (UTF-8 with BOM allowed, then cp1252, then Latin-1) and stored in `File.encoding`; readers use it and never re-detect (OQ-7). See OQ-8 (`file_count`) in `open-questions.md`.

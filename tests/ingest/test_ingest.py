@@ -112,6 +112,19 @@ def test_file_hash_matches_evidence_module(project_dir: Path, tmp_path: Path) ->
     assert sql.content_hash == evidence.hash_text(text)
 
 
+def test_encoding_is_recorded_per_file(project_dir: Path, tmp_path: Path) -> None:
+    # OQ-7: legacy text is decoded once at ingest and the choice is stored on the File row.
+    (project_dir / "legacy").mkdir()
+    (project_dir / "legacy/Quotes.java").write_bytes(b"// \x93quoted\x94\nclass Quotes {}\n")
+    (project_dir / "legacy/Odd.java").write_bytes(b"// caf\xe9 \x81\nclass Odd {}\n")
+    result = run_ingest(project_dir, tmp_path / "store")
+    enc = {f.path: f.encoding for f in result.files}
+    assert enc["db/schema.sql"] == "utf-8"
+    assert enc["legacy/Quotes.java"] == "cp1252"
+    assert enc["legacy/Odd.java"] == "latin-1"
+    assert enc["lib/util.jar"] is None  # excluded without text
+
+
 @pytest.mark.rule("BR-P-05")
 def test_stored_snapshot_is_read_only_on_disk(project_dir: Path, tmp_path: Path) -> None:
     result = run_ingest(project_dir, tmp_path / "store")

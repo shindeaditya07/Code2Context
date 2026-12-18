@@ -50,6 +50,7 @@ def test_file_path_must_be_relative_posix(path: str) -> None:
                 "line_count": 1,
                 "content_hash": H,
                 "excluded_reason": None,
+                "encoding": "utf-8",
             }
         )
 

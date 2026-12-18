@@ -13,7 +13,7 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 
 from services.api.models.findings import Agent, Confidence, Kind, ReviewDecision, Status
 from services.api.models.runs import AgentRunStatus
-from services.api.models.snapshot import ChunkKind, ExcludedReason, SourceKind
+from services.api.models.snapshot import ChunkKind, Encoding, ExcludedReason, SourceKind
 
 # 768 fits pgvector's 2000-dimension limit for HNSW/IVFFlat indexes. Open question OQ-4.
 EMBEDDING_DIM = 768
@@ -86,11 +86,15 @@ file = sa.Table(
     sa.Column("line_count", sa.Integer, nullable=False),
     sa.Column("content_hash", sa.Text, nullable=False),
     sa.Column("excluded_reason", sa.Text),  # BR-IN-03
+    sa.Column("encoding", sa.Text),  # OQ-7
     sa.PrimaryKeyConstraint("snapshot_id", "path"),
     sa.CheckConstraint(r"content_hash ~ '^sha256:[0-9a-f]{64}$'", name="hash_format"),
     sa.CheckConstraint(
         "excluded_reason IS NULL OR " + _in("excluded_reason", get_args(ExcludedReason)),
         name="excluded_reason",
+    ),
+    sa.CheckConstraint(
+        "encoding IS NULL OR " + _in("encoding", get_args(Encoding)), name="encoding"
     ),
     sa.CheckConstraint("line_count >= 0", name="line_count"),
 )

@@ -10,6 +10,8 @@ from .base import ContentHash, ContractModel, NonEmptyStr, SnapshotId, UtcDateti
 SourceKind = Literal["local_path", "archive", "git_ref"]
 ChunkKind = Literal["class", "method", "function", "sql_object", "window"]
 ExcludedReason = Literal["binary", "generated", "minified", "vendored", "data_file", "too_large"]
+# OQ-7: how a file's bytes were decoded. Stored so a later decoder change cannot alter snapshots.
+Encoding = Literal["utf-8", "cp1252", "latin-1"]
 
 
 class Snapshot(ContractModel):
@@ -31,6 +33,7 @@ class File(ContractModel):
     line_count: int = Field(ge=0)
     content_hash: ContentHash
     excluded_reason: ExcludedReason | None  # BR-IN-03
+    encoding: Encoding | None  # null when no text was decoded (excluded without text)
 
     @model_validator(mode="after")
     def _posix_relative_path(self) -> "File":

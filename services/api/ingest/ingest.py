@@ -97,9 +97,10 @@ def _ingest(
         data = (tree / entry.path).read_bytes() if entry.staged else None
         reason = classify(entry.path, entry.size, data, limits)
         if reason in _EXCLUDED_WITHOUT_TEXT or data is None:
-            content_hash, line_count = evidence.HASH_PREFIX + entry.raw_sha256, 0
+            content_hash, line_count, encoding = evidence.HASH_PREFIX + entry.raw_sha256, 0, None
         else:
-            text = evidence.decode_source(data)
+            encoding = evidence.detect_encoding(data)
+            text = evidence.decode_source(data, encoding)
             content_hash, line_count = evidence.hash_text(text), evidence.count_lines(text)
         if reason is not None:
             intake.drop_staged(entry.path)
@@ -111,6 +112,7 @@ def _ingest(
                 line_count=line_count,
                 content_hash=content_hash,
                 excluded_reason=reason,
+                encoding=encoding,
             )
         )
 
