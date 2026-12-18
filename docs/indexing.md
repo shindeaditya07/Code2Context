@@ -1,0 +1,22 @@
+# Indexing
+
+**Status:** 2.1 chunking only. Embeddings (2.2), hybrid search (2.3) and the MCP servers (2.4, 2.5) are not built. Spec: `spec.md` section 7, FR-3.
+
+## Chunking (`services/api/indexing/chunker.py`)
+
+`chunk_file(path, text, language)` is a pure function. A chunk is a 1-based inclusive line range of the file; its text is exactly those lines joined with LF, and its hash is `evidence.hash_range` of that range, so re-reading the range reproduces the chunk (data-contract Chunk).
+
+| File | Chunks |
+|---|---|
+| Java | One `class` chunk per type (header and fields, up to the first method, constructor or nested type), one `method` chunk per method or constructor, nested types recursively. Symbol is `Outer.Inner.method`. Adjacent javadoc and comments are included. |
+| SQL | One `sql_object` chunk per `CREATE` or `ALTER` statement (symbol is the table name). Other statements, such as `INSERT`, and statements that do not parse become `window` chunks. |
+| Anything else | `window` chunks of 60 lines with 10 lines of overlap. |
+
+A method or class header over 200 lines is split into windows that keep its symbol. A Java file with a syntax error, or with no type, is windowed whole, so coverage never shrinks silently.
+
+## Known limits
+
+- Closing braces of types are not covered by any chunk.
+- SQL is parsed with sqlglot's default dialect. Vendor-specific DDL that does not parse becomes windows, not an error.
+- For `CREATE INDEX`, the symbol is the table, not the index name.
+- Chunk text is unmasked here. Masking (BR-SEC-01) is applied before storage and embedding, in 2.2.
