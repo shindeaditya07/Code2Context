@@ -148,7 +148,7 @@ Analysis runs take minutes. FastAPI `BackgroundTasks` die on restart, so runs ar
 
 The validator and evidence check are the most safety-critical modules. They are the most heavily tested.
 
-- **Checks V1 to V10** (`spec.md` section 11) are each a named, independently testable function.
+- **Checks V1 to V11** (`spec.md` section 11) are each a named, independently testable function.
 - **Failure output is structured:** rule ID, one-line detail the agent can act on. It feeds the retry, the audit log and the metrics.
 - **V7 evidence verification** opens the snapshot, checks the file, the range and the hash. It is not skipped for speed.
 - **Match-then-mint** is deterministic given the stored findings; claim similarity is only a tie-breaker.

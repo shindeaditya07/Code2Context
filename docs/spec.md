@@ -36,7 +36,7 @@ Agents (tool-calling loops) are the core of this product, unlike a pure pipeline
 | Schema extraction | Function | Tables, columns, declared foreign keys. No LLM. |
 | Code search and reads | MCP tools | `code-index` server. |
 | Analysis | **LLM agents** (tool-calling loops) | Five agents in v1 (section 9). |
-| Finding validation | Deterministic validator | Checks V1 to V10; the authority on whether a finding is stored. |
+| Finding validation | Deterministic validator | Checks V1 to V11; the authority on whether a finding is stored. |
 | Evidence verification | Function | Every evidence reference is opened and hashed on every write. |
 | Orchestration | Deterministic job runner | Waves, budgets, failure isolation. |
 | Review | Owner action | Candidate, Under Review, Verified, Rejected, Needs Evidence. |
@@ -51,7 +51,7 @@ Agents (tool-calling loops) are the core of this product, unlike a pure pipeline
 - Secret masking before any model call, log line or artifact
 - Indexing and hybrid search; MCP servers `code-index`, `schema`, `findings-store`
 - Five agents: Database Discovery, Integration, Business Rules, Architecture, Full KT
-- Finding validation (V1 to V10), stable finding IDs, evidence verification
+- Finding validation (V1 to V11), stable finding IDs, evidence verification
 - Review workflow with overlays; Reviewer-only verification
 - Artifact rendering (JSON, Markdown with front matter, Mermaid), conflict display
 - Owner authentication; review UI; metrics page; audit log view
@@ -83,7 +83,7 @@ snapshot in (path / archive / git ref)
   → run requested (agents, budget)
   → job runner: wave 1 (Database Discovery, Integration, Business Rules)
        each agent: tool-calling loop over code-index / schema / findings-store
-       each finding: validate (V1-V10) → verify evidence → match-then-mint ID → store as Candidate
+       each finding: validate (V1-V11) → verify evidence → match-then-mint ID → store as Candidate
   → wave 2 (Architecture, reads wave 1 findings)
   → wave 3 (Full KT, reads everything)
   → run report + coverage → artifacts rendered
@@ -102,7 +102,7 @@ A failed agent marks its dependents Incomplete; the run continues (BR-OR-02). A 
 | FR-3 | Chunk and index each snapshot: symbol-level chunks with file, line range and content hash; hybrid keyword and embedding search; one index per snapshot. |
 | FR-4 | Expose `code-index`, `schema` and `findings-store` as MCP servers (`mcp-tool-contracts.md`). The orchestrator injects `snapshot_id` and `agent_run_id`; the model never supplies them. |
 | FR-5 | Run the five v1 agents in dependency order as DB-backed jobs, with per-run budgets, failure isolation and a run report (BR-OR-01 to -05). |
-| FR-6 | Validate every finding with checks V1 to V10 (section 6) before storing it. Reject with a coded error the agent can act on. |
+| FR-6 | Validate every finding with checks V1 to V11 (section 6) before storing it. Reject with a coded error the agent can act on. |
 | FR-7 | Verify every evidence reference against the snapshot on every write: file exists, line range lies inside it, content hash matches (BR-QA-04). |
 | FR-8 | Assign finding IDs that stay stable across re-runs when the underlying evidence is unchanged (match-then-mint, BR-OUT-02). |
 | FR-9 | Compute and state coverage per agent. Where an agent could not see the full input, say so with the percentage (BR-IN-04). |
@@ -159,11 +159,12 @@ The finding schema and the allowed combinations are in `data-contract.md`. The c
 | V5 | `kind = business_intent` is never Certain | BR-CF-03 |
 | V6 | `kind = inference` is never Certain | BR-P-03 |
 | V7 | Every evidence reference exists in the snapshot and its hash matches | BR-QA-04 |
-| V8 | A new finding is always Candidate; the caller's `status` is ignored | BR-P-04 |
+| V8 | A new finding is always Candidate; a finding that supplies a `status` is rejected | BR-P-04 |
 | V9 | Business Rules payload has condition, action and outcome | Section 7.16 |
 | V10 | Database relationship payload carries `declared` | Section 7.7 |
+| V11 | Every `declared: true` relationship and every `declared_foreign_keys` entry matches a foreign key the deterministic DDL extractor finds in the snapshot; with no DDL, nothing can be declared | Section 7.7 |
 
-**Fail closed.** If a check cannot run (for example the snapshot store is unreachable), the finding is rejected with `E_CHECK_UNAVAILABLE`. An error is never treated as a pass.
+**Fail closed.** If a check cannot run (for example the snapshot store is unreachable), the finding is rejected with `E_CHECK_UNAVAILABLE`. An error is never treated as a pass. This includes an error in the DDL extractor used by V11.
 
 **Failure behaviour.** A violation raises `E_RULE_VIOLATION:<check>` with a one-line explanation. The agent may correct and retry, at most 3 times per finding; then the finding is dropped and an audit event records the check and the agent.
 
@@ -258,7 +259,7 @@ Evals are built before agents (`reference-systems.md`).
 
 ### Datasets
 
-- **`evals/datasets/bad_findings.jsonl`:** seeded findings that each violate one check V1 to V10 (30+ to start, 100+ before release). Every one must be rejected, with the expected check.
+- **`evals/datasets/bad_findings.jsonl`:** seeded findings that each violate one check V1 to V11 (30+ to start, 100+ before release). Every one must be rejected, with the expected check.
 - **`evals/datasets/good_findings.jsonl`:** 20+ valid findings that must pass (false-block measurement).
 - **`evals/datasets/retrieval/<system>.jsonl`:** 20 hand-written questions with the expected chunk or symbol.
 - **`evals/datasets/<system>/ground_truth.jsonl`:** hand-labelled rules for each reference system (`reference-systems.md`).

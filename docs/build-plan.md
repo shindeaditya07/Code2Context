@@ -34,7 +34,7 @@ reverse_engineering_app/
 │   │   ├── alembic/          # Database migrations
 │   │   ├── agents/           # One folder per agent: runner, output schema, VERSION
 │   │   ├── prompts/          # Versioned prompt files: prompts/<agent>/<semver>.md (hashed)
-│   │   ├── findings/         # Validators V1-V10, evidence check, ID matching, review state machine
+│   │   ├── findings/         # Validators V1-V11, evidence check, ID matching, review state machine
 │   │   ├── ingest/           # Snapshot ingest, exclusions, language detection
 │   │   ├── indexing/         # Chunking, embeddings, hybrid search
 │   │   ├── masking/          # Secret masker
@@ -154,7 +154,7 @@ Build everything that lets you measure whether the system is correct before buil
 - Label the small system's ground truth (`evals/datasets/<system>/ground_truth.jsonl`). This is the critical path; start it now and finish it before Phase 3 ends.
 
 **1.8 Eval harness skeleton**
-- `evals/datasets/bad_findings.jsonl` (30+ seeded violations of V1 to V10, each tagged with its expected check) and `good_findings.jsonl` (20+).
+- `evals/datasets/bad_findings.jsonl` (30+ seeded violations of V1 to V11, each tagged with its expected check) and `good_findings.jsonl` (20+).
 - `evals/runner.py` with `FakeLLMClient`; `make eval-smoke` wired up; CI job `eval-smoke`.
 
 **Rationale for phase ordering:** the harness exists before any analysis code, so every change from Phase 2 onward is measurable.
@@ -204,9 +204,10 @@ Findings cannot enter the system unless they obey the rules, and one agent (Busi
 
 ### Deliverables
 
-**3.1 Validators V1 to V10**
+**3.1 Validators V1 to V11**
 - `services/api/findings/validators.py`, each check an independently testable named function; at least 95% branch coverage on `findings/`.
 - Every seeded bad finding is rejected with its expected check; no good finding is rejected.
+- V11 calls the deterministic DDL extractor built in 2.5 (OQ-11). A V8 row (supplied `status`) is added to `bad_findings.jsonl` (OQ-10).
 
 **3.2 Evidence verification and IDs**
 - `verify_ref` (file exists, range inside file, hash matches); match-then-mint IDs. Running the same fixture findings twice keeps every ID.

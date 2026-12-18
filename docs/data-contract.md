@@ -30,7 +30,7 @@ Agents, the artifact renderer and the UI may cite **only fields that exist here*
 | `source_ref` | string | Commit hash, archive checksum or upload timestamp (BR-IN-01). |
 | `checksum` | string | Over the stored file set; equal inputs give equal checksums. |
 | `created_at` | UTC timestamp | |
-| `file_count` | integer | |
+| `file_count` | integer | Every regular file in the input, including excluded ones (`File` rows exist for them). VCS directories and links are not counted. |
 | `line_count` | integer | Non-excluded files only. |
 | `read_only_path` | string | Location in the read-only snapshot store. |
 
@@ -85,7 +85,7 @@ Agents, the artifact renderer and the UI may cite **only fields that exist here*
 | `Guessing` | at least 1 | `gap` is non-empty. |
 | `Unknown` | any | `missing_input` is non-empty. |
 
-Also: a new finding always has `status = Candidate`, whatever the caller sends (BR-P-04). A finding never has a `Verified` status unless a `review` row from a Reviewer exists.
+Also: a new finding always has `status = Candidate`, never from the caller: a finding that supplies a `status` is rejected by V8 (BR-P-04). A finding never has a `Verified` status unless a `review` row from a Reviewer exists.
 
 ## Evidence
 

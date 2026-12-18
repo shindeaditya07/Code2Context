@@ -25,7 +25,9 @@ Append ambiguities here instead of guessing (AGENTS.md section 0). Resolve by ed
 - `chunk.embedding` is `vector(768)`. pgvector's HNSW and IVFFlat indexes accept at most 2000 dimensions, so the model's full default output may not be indexable. The column size must match whatever ADR 0004 chooses, including the local embedding model needed for `EGRESS_MODE=none` (spec FR-20). Changing it later is a new migration and a re-embed.
 - **Interim:** 768, defined once as `EMBEDDING_DIM` in `services/api/db/schema.py`.
 
-## OQ-5. Several 1.3 tables have no field list in any document
+## OQ-5. Several 1.3 tables have no field list in any document (RESOLVED 2026-12-18)
+
+- **Resolved 2026-12-18 (owner decided):** accept the tables as built. Three follow-ups for Phase 4, cheap to change while no data exists: (1) `audit_log` has no `run_id` or `finding_id` column, but `GET /api/v1/audit` filters by both; (2) `run.status` is undefined in any document, and `RUN_STATUS` copies the agent-level set with `pending` renamed to `queued`; (3) `jobs` has no explicit link to `agent_run`, though `spec.md` section 10 says a job is one agent run. Editing the migration in place is safe only while nothing is deployed to staging.
 
 - **Raised:** Phase 1.3. **Cites:** `build-plan.md` 1.3 ("every entity in `spec.md` section 4"), `data-contract.md`.
 - `spec.md` section 4 is a design decision, not a data model. `data-contract.md` defines Snapshot, File, Chunk, Finding, Evidence, Review and AgentRun. For `run`, `model_call`, `tool_call_log`, `masking_event`, `conflict`, `audit_log` and `jobs` the columns are inferred from BR-OR-04, BR-OUT-05, BR-SEC-01, BR-SEC-05, AGENTS.md sections 4.4, 5 and 8, and `spec.md` sections 10 and 11. Review them before the API code depends on them.
@@ -36,12 +38,16 @@ Append ambiguities here instead of guessing (AGENTS.md section 0). Resolve by ed
 - **Decision (Aditya):** IDs are unique per snapshot. The key is `(id, snapshot_id)` (migration 0002); `evidence`, `review` and `conflict` reference a finding by both columns.
 - **Follow-up for `data-contract.md`:** `Review.finding_id` and any "finding ID" reference (for example `full_kt` `references`) now name a finding only together with its snapshot. The contract does not say so yet. The `Review` model keeps its documented fields; the store layer supplies `snapshot_id`. Edit the contract when the review API is built (Phase 4).
 
-## OQ-7. Source encoding and the content hash
+## OQ-7. Source encoding and the content hash (RESOLVED 2026-12-18)
+
+- **Resolved 2026-12-18 (owner decided):** add an `encoding` field to `File` so a later decoder change cannot alter old snapshots, and change the fallback to try UTF-8 (BOM allowed), then cp1252, then Latin-1 for the bytes cp1252 leaves undefined. `snapshot_id` derives from the checksum, which derives from decoded text, so the pin matters. Implemented in a separate code change; every reader of decoded text (`get_file`, chunking) must use the stored encoding.
 
 - **Raised:** Phase 1.5. **Cites:** `data-contract.md` Conventions ("UTF-8 text of the line range").
 - Legacy Java and SQL are often Latin-1 or cp1252. `decode_source` tries UTF-8 (BOM allowed) and falls back to Latin-1, so the same bytes always give the same text and hash. The original encoding is not stored in `File`, and cp1252 text decoded as Latin-1 can differ in a few characters (for example curly quotes). Options: add an `encoding` field to `File`, or keep this and accept the limit.
 
-## OQ-8. What `file_count` counts
+## OQ-8. What `file_count` counts (RESOLVED 2026-12-18)
+
+- **Resolved 2026-12-18 (owner decided):** keep as is. `file_count` counts every regular file including excluded ones; documented in `data-contract.md` Snapshot. VCS directories and links are not counted.
 
 - **Raised:** Phase 1.5. **Cites:** `data-contract.md` Snapshot.
 - `line_count` says "non-excluded files only"; `file_count` says nothing. It counts every regular file in the input, including excluded ones, so excluded files stay visible. Say so in the contract or change it.
@@ -53,13 +59,17 @@ Append ambiguities here instead of guessing (AGENTS.md section 0). Resolve by ed
 - Decide whether v1 ships a local chat adapter or documents no-egress as embeddings-and-retrieval only.
 - **Resolved 2026-12-11 (owner confirmed):** v1 ships the `openai_compat` adapter (ADR 0003). Whether a given local model is good enough for agents is a separate, measured question (smoke script, then evals).
 
-## OQ-10. V8 is not a rejection, but the bad-findings corpus expects rejections
+## OQ-10. V8 is not a rejection, but the bad-findings corpus expects rejections (RESOLVED 2026-12-18)
+
+- **Resolved 2026-12-18 (owner decided):** V8 rejects a supplied `status` with `E_RULE_VIOLATION:V8`. `spec.md` V8 and `data-contract.md` updated. Add a `bad_findings.jsonl` row and a 3.1 unit test.
 
 - **Raised:** Phase 1.8. **Cites:** `spec.md` sections 11 and 19, `data-contract.md` Allowed combinations, BR-P-04.
 - V8 says the caller's `status` is ignored and a new finding is always Candidate. A finding that sends `status: Verified` is therefore not rejected, so it cannot be a row in a corpus whose rule is "every row must be rejected". `create_finding` also takes no `status` at all (`mcp-tool-contracts.md` section 4).
 - `bad_findings.jsonl` has no V8 rows. V8 should get a unit test in 3.1 (submitted status ignored, stored status Candidate), not a corpus row. Confirm, or say that a supplied `status` must be rejected instead (a stricter reading that changes V8).
 
-## OQ-11. "Inferred from naming, marked declared" is not caught by V10
+## OQ-11. "Inferred from naming, marked declared" is not caught by V10 (RESOLVED 2026-12-18)
+
+- **Resolved 2026-12-18 (owner decided):** add V11. It covers both the relationship `declared` flag and `declared_foreign_keys`, and calls the same deterministic DDL extraction function the `schema` server uses (2.5), not the MCP server. A `declared: true` claim with no matching foreign key is rejected as `E_RULE_VIOLATION:V11`, including when the snapshot has no DDL. An extractor error gives `E_CHECK_UNAVAILABLE`. Tests must cover composite keys and `ALTER TABLE ... ADD FOREIGN KEY`. Validators go to 3.1; the extractor arrives with 2.5.
 
 - **Raised:** Phase 1.8. **Cites:** `spec.md` section 11 V10, AGENTS.md section 10 (adversarial tests), BR section 7.7.
 - V10 only requires that a relationship payload carries `declared`. A relationship inferred from column names but sent with `declared: true` passes V10, and V7 passes too if the cited lines are real. AGENTS.md lists this case as a mandatory adversarial test.
