@@ -190,3 +190,16 @@ def test_tiny_fixture_files_chunk_and_reproduce() -> None:
             assert_reproducible(text, chunks)
             seen += 1
     assert seen == 2
+
+
+@pytest.mark.parametrize("ending", ["\n", "\n\n", "\n\n\n"])
+def test_a_file_ending_in_blank_lines_chunks_and_hashes_like_the_evidence_check(
+    ending: str,
+) -> None:
+    """Regression: found on the real jpetstore-6 LICENSE (it ends with a blank line). A window that
+    reached the last, blank line failed because the lines were joined and split again."""
+    text = "\n".join(f"line {i}" for i in range(1, 121)) + ending
+    chunks = chunk_file("NOTICE.txt", text, None)
+    assert chunks and chunks[-1].end_line == len(evidence.split_lines(text))
+    for chunk in chunks:
+        assert chunk.content_hash == evidence.hash_range(text, chunk.start_line, chunk.end_line)

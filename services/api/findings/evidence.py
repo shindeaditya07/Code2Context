@@ -6,6 +6,7 @@ sha256 of the UTF-8 text of the range, CRLF normalised to LF, no trailing newlin
 """
 
 import hashlib
+from collections.abc import Sequence
 
 from services.api.models.snapshot import Encoding
 
@@ -58,13 +59,18 @@ def hash_text(text: str) -> str:
     return HASH_PREFIX + hashlib.sha256(body.encode("utf-8")).hexdigest()
 
 
-def hash_range(text: str, start_line: int, end_line: int) -> str:
-    """Hash of lines start_line..end_line inclusive. Raises ValueError for an invalid range."""
-    lines = split_lines(text)
+def hash_line_range(lines: Sequence[str], start_line: int, end_line: int) -> str:
+    """Hash of lines start_line..end_line inclusive of an already split text (same semantics as
+    `hash_range`). Raises ValueError for an invalid range."""
     if start_line < 1 or start_line > end_line or end_line > len(lines):
         raise ValueError(f"line range {start_line}-{end_line} outside 1-{len(lines)}")
     body = "\n".join(lines[start_line - 1 : end_line])
     return HASH_PREFIX + hashlib.sha256(body.encode("utf-8")).hexdigest()
+
+
+def hash_range(text: str, start_line: int, end_line: int) -> str:
+    """Hash of lines start_line..end_line inclusive. Raises ValueError for an invalid range."""
+    return hash_line_range(split_lines(text), start_line, end_line)
 
 
 def hash_bytes(data: bytes) -> str:
