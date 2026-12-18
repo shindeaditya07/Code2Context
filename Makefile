@@ -1,5 +1,5 @@
 # Single entry point for dev tasks (AGENTS.md section 2). Needs GNU make, uv, npm, docker.
-.PHONY: up down migrate lint test eval-smoke rules-check build fetch-refsys
+.PHONY: up down migrate lint test eval-smoke rules-check build fetch-refsys mcp-inspect
 
 up:
 	docker compose up --build
@@ -36,3 +36,9 @@ build:
 # Reference systems at pinned commits into evals/refsys/ (git-ignored).
 fetch-refsys:
 	uv run python scripts/fetch_reference_systems.py
+
+# Open one MCP server in the MCP Inspector: make mcp-inspect SERVER=code_index|schema.
+# Needs npx and DATABASE_URL / SNAPSHOT_STORE_PATH in the environment. Not run in CI.
+SERVER ?= code_index
+mcp-inspect:
+	npx @modelcontextprotocol/inspector uv run python -m services.mcp.$(SERVER)

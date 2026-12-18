@@ -49,7 +49,15 @@ public class OrderService {{
 }}
 """
 
-SQL = "CREATE TABLE orders (\n  id INT PRIMARY KEY,\n  status VARCHAR(10)\n);\n"
+SQL = (
+    "CREATE TABLE orders (\n  id INT PRIMARY KEY,\n  status VARCHAR(10),\n  customer_id INT\n);\n"
+    "CREATE TABLE customer (\n  customer_id INT PRIMARY KEY,\n  email VARCHAR(80) NOT NULL\n);\n"
+    "CREATE TABLE order_line (\n  line_id INT PRIMARY KEY,\n"
+    "  order_id INT NOT NULL REFERENCES orders (id),\n  sku VARCHAR(20)\n);\n"
+    "CREATE VIEW open_orders AS SELECT * FROM orders WHERE status <> 'x';\n"
+    "CREATE INDEX orders_status_ix ON orders (status);\n"
+    "INSERT INTO orders VALUES (1, 'row-data-marker', 7);\n"
+)
 BIG = "\n".join(f"line{i}=value{i}" for i in range(1, 451)) + "\n"
 
 
