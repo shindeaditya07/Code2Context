@@ -17,3 +17,8 @@ AGENTS.md section 3 requires a short reason for every new dependency.
 ## 2026-12-11: no new dependency for the local provider
 
 `openai_compat` uses `httpx`, already added with the LLM layer. No OpenAI SDK is installed: the adapter needs two endpoints and an SDK would add a provider import outside `services/api/llm/`.
+
+## Phase 2.1
+
+- **tree-sitter** and **tree-sitter-java**: the parser and Java grammar the spec names for symbol-level chunks (`spec.md` section 7). Used only in `services/api/indexing/chunker.py`. Pre-built wheels, no compiler needed on Windows.
+- **sqlglot**: the DDL parser the spec names for chunking and, later, the `schema` server (2.5). Used here to split statements and name the table in a `CREATE` or `ALTER`.
