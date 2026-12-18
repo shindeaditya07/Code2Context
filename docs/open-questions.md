@@ -40,7 +40,7 @@ Append ambiguities here instead of guessing (AGENTS.md section 0). Resolve by ed
 
 ## OQ-7. Source encoding and the content hash (RESOLVED 2026-12-18)
 
-- **Resolved 2026-12-18 (owner decided):** add an `encoding` field to `File` so a later decoder change cannot alter old snapshots, and change the fallback to try UTF-8 (BOM allowed), then cp1252, then Latin-1 for the bytes cp1252 leaves undefined. `snapshot_id` derives from the checksum, which derives from decoded text, so the pin matters. Implemented in a separate code change; every reader of decoded text (`get_file`, chunking) must use the stored encoding.
+- **Resolved 2026-12-18 (owner decided):** add an `encoding` field to `File` so a later decoder change cannot alter old snapshots, and change the fallback to try UTF-8 (BOM allowed), then cp1252, then Latin-1 for the bytes cp1252 leaves undefined. `snapshot_id` derives from the checksum, which derives from decoded text, so the pin matters. Implemented 2026-12-18 in migration `0003_file_encoding`, `detect_encoding` and `decode_source(data, encoding)`. Snapshots hashed under the old decoder have NULL `encoding` and must be re-ingested (new `snapshot_id`). Every reader of decoded text (`get_file`, chunking) must use the stored encoding.
 
 - **Raised:** Phase 1.5. **Cites:** `data-contract.md` Conventions ("UTF-8 text of the line range").
 - Legacy Java and SQL are often Latin-1 or cp1252. `decode_source` tries UTF-8 (BOM allowed) and falls back to Latin-1, so the same bytes always give the same text and hash. The original encoding is not stored in `File`, and cp1252 text decoded as Latin-1 can differ in a few characters (for example curly quotes). Options: add an `encoding` field to `File`, or keep this and accept the limit.

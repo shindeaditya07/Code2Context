@@ -31,10 +31,20 @@ def test_line_counting() -> None:
     assert ev.count_lines("a\r\nb\r\n") == 2
 
 
-def test_decode_prefers_utf8_and_falls_back_deterministically() -> None:
-    assert ev.decode_source("café".encode()) == "café"
-    assert ev.decode_source(b"\xef\xbb\xbfabc") == "abc"
-    assert ev.decode_source(b"caf\xe9") == "café"  # Latin-1 fallback
+def test_detect_encoding_order_utf8_then_cp1252_then_latin1() -> None:
+    assert ev.detect_encoding("café".encode()) == "utf-8"
+    assert ev.detect_encoding(b"\xef\xbb\xbfabc") == "utf-8"
+    assert ev.detect_encoding(b"caf\xe9 \x93q\x94") == "cp1252"  # curly quotes
+    assert ev.detect_encoding(b"caf\xe9 \x81") == "latin-1"  # 0x81 is undefined in cp1252
+
+
+def test_decode_uses_the_stored_encoding() -> None:
+    assert ev.decode_source("café".encode(), "utf-8") == "café"
+    assert ev.decode_source(b"\xef\xbb\xbfabc", "utf-8") == "abc"
+    assert ev.decode_source(b"\x93q\x94", "cp1252") == "\u201cq\u201d"
+    assert ev.decode_source(b"caf\xe9 \x81", "latin-1") == "caf\u00e9 \x81"
+    # pinned: the same bytes decode differently under another stored encoding, so no re-detection
+    assert ev.decode_source(b"\x93", "latin-1") != ev.decode_source(b"\x93", "cp1252")
 
 
 def test_raw_bytes_hash_format() -> None:

@@ -44,6 +44,7 @@ Agents, the artifact renderer and the UI may cite **only fields that exist here*
 | `line_count` | integer | |
 | `content_hash` | string | Whole file. |
 | `excluded_reason` | enum \| null | `binary` \| `generated` \| `minified` \| `vendored` \| `data_file` \| `too_large` (BR-IN-03). `null` when analysed. |
+| `encoding` | enum \| null | `utf-8` \| `cp1252` \| `latin-1`: how the bytes were decoded (UTF-8 with BOM allowed, then cp1252, then Latin-1). Chosen once at ingest; readers use it and never re-detect. `null` when no text was decoded (OQ-7). |
 
 ## Chunk
 

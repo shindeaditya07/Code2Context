@@ -79,6 +79,27 @@ def test_snapshot_rules(migrated: None) -> None:
     run_tx(body)
 
 
+def test_file_encoding_is_a_closed_set(migrated: None) -> None:
+    # OQ-7
+    def row(path: str, encoding: str | None) -> dict[str, Any]:
+        return {
+            "snapshot_id": SNAP,
+            "project_id": PROJECT,
+            "path": path,
+            "line_count": 1,
+            "content_hash": H,
+            "encoding": encoding,
+        }
+
+    async def body(conn: AsyncConnection) -> None:
+        await make_snapshot(conn)
+        for i, ok in enumerate(["utf-8", "cp1252", "latin-1", None]):
+            await conn.execute(insert(t.file).values(row(f"ok{i}.java", ok)))
+        await refuses(conn, insert(t.file).values(row("bad.java", "utf-16")))
+
+    run_tx(body)
+
+
 @pytest.mark.rule("BR-CF-03")
 @pytest.mark.rule("BR-P-02")
 def test_finding_confidence_constraints(migrated: None) -> None:
