@@ -12,7 +12,7 @@ from services.api.llm.fake import FakeLLMClient
 from tests.aio import sync
 from tests.ingest.conftest import PROJECT, fixed_clock, write
 
-SECRET = "AKIA" + "IOSFODNN7EXAMPLE"  # split so the repository scanner does not flag the test
+PLANTED_KEY = "AKIA" + "IOSFODNN7EXAMPLE"  # split so the repository scanner does not flag the test
 
 
 def embedder() -> LLMEmbedder:
@@ -36,7 +36,7 @@ def project(tmp_path: Path) -> Path:
     write(
         root,
         "src/A.java",
-        f'class A {{\n  String key = "{SECRET}";\n  void m() {{ int x = 1; }}\n}}\n',
+        f'class A {{\n  String key = "{PLANTED_KEY}";\n  void m() {{ int x = 1; }}\n}}\n',
     )
     write(root, "db/s.sql", "CREATE TABLE t (id INT);\n")
     write(root, "lib/x.jar", b"PK\x03\x04\x00binary")
@@ -74,11 +74,11 @@ async def test_secret_never_reaches_chunk_text_or_the_embedder(
         result.files,
         LLMEmbedder(fake, model="fake", dimensions=768),
     )
-    assert all(SECRET not in c.text for c in built.chunks)
+    assert all(PLANTED_KEY not in c.text for c in built.chunks)
     assert any("[MASKED:" in c.text for c in built.chunks)
-    assert all(SECRET not in t for batch in fake.embed_requests for t in batch)
+    assert all(PLANTED_KEY not in t for batch in fake.embed_requests for t in batch)
     assert built.masking and all(e.count > 0 for e in built.masking)
-    assert SECRET not in repr(built.masking)  # counts and types only
+    assert PLANTED_KEY not in repr(built.masking)  # counts and types only
 
 
 @sync
