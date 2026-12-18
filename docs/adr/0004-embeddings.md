@@ -15,7 +15,7 @@
 
 - Retrieval quality of either model on Java and SQL. `make eval-retrieval` (2.6) measures hit@5 with a target of 80%; a hashed fake proves wiring only.
 - Whether the Gemini adapter's 768-dimension request and batch size of 100 behave as assumed (ADR 0003 lists these as unverified until a live call).
-- HNSW behaviour under a `snapshot_id` filter on the pgvector version in `docker-compose.yml` (`pgvector/pgvector:pg16`, tag not pinned to a version). A filtered ANN query can return fewer than k rows; 2.3 must test it.
+- HNSW behaviour under a `snapshot_id` filter on the pgvector version in `docker-compose.yml` (`pgvector/pgvector:pg16`, tag not pinned to a version). A filtered ANN query can return fewer than k rows. 2.3 sidesteps it with an exact scan inside the snapshot, so the HNSW index is built but not used by search yet; whether to drop it or use it for large snapshots is open.
 - Embedding model input limits: chunks are capped at 200 lines, but a 200-line chunk may exceed a small model's context.
 
 ## Consequences
