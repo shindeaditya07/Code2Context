@@ -5,9 +5,9 @@ What it checks today (spec section 19):
 - no good finding is rejected;
 - every seeded secret is masked and benign text is unchanged (masking recall 100%).
 
-What it does not check yet: replaying recorded agent outputs through the real validators, ID
-matcher and renderer. Those do not exist until Phase 3, and there is no agent to record. Until
-then the validator under test is `evals.interim_validator` (a stand-in, stated in the output).
+The validator under test is the real one, `services/api/findings/validators.py` (3.1). What it
+does not check yet: replaying recorded agent outputs through the ID matcher and renderer, which
+need the later Phase 3 deliverables and an agent to record.
 Every rate is printed with a Wilson interval; one miss moves a small rate a lot
 (reference-systems.md section 5).
 """
@@ -19,8 +19,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from evals.interim_validator import SnapshotReader, Verdict, validate
 from evals.stats import wilson_interval
+from services.api.findings.errors import CheckUnavailable, InvalidFindingInput, RuleViolation
+from services.api.findings.validators import SnapshotAccess, validate_new_finding
+from services.api.indexing.ddl import SchemaModel, extract_schema
 from services.api.masking import mask_text
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -28,19 +30,50 @@ DATASETS = ROOT / "evals" / "datasets"
 TINY = ROOT / "tests" / "fixtures" / "tiny"
 FIXTURES = ROOT / "tests" / "fixtures"
 
-Validator = Callable[[dict[str, object], SnapshotReader], Verdict]
+
+@dataclass(frozen=True)
+class Verdict:
+    """Outcome of one validation: accepted, or the check that rejected (V1..V11, or the code of an
+    unavailable check or an invalid input) with its one-line detail."""
+
+    accepted: bool
+    check: str | None = None
+    detail: str = ""
+
+
+Validator = Callable[[dict[str, object], SnapshotAccess], Verdict]
+
+
+def validate(raw: dict[str, object], snapshot: SnapshotAccess) -> Verdict:
+    """The real validators, reported as a verdict. Nothing but a clean return is accepted."""
+    try:
+        validate_new_finding(raw, snapshot)
+    except RuleViolation as error:
+        return Verdict(False, error.violation.check, error.violation.detail)
+    except (CheckUnavailable, InvalidFindingInput) as error:
+        return Verdict(False, error.code, str(error))
+    return Verdict(True)
 
 
 def read_jsonl(path: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
 
 
-def tiny_reader(root: Path = TINY) -> SnapshotReader:
+def tiny_snapshot(root: Path = TINY) -> SnapshotAccess:
+    """The tiny fixture as a snapshot: file reads and DDL extraction over its `.sql` files."""
+
     def read(file: str) -> str | None:
         target = root / file
         return target.read_text(encoding="utf-8") if target.is_file() else None
 
-    return read
+    def schema() -> SchemaModel:
+        files = [
+            (p.relative_to(root).as_posix(), p.read_text(encoding="utf-8"))
+            for p in sorted(root.rglob("*.sql"))
+        ]
+        return extract_schema(files)
+
+    return SnapshotAccess(read, schema)
 
 
 @dataclass(frozen=True)
@@ -55,11 +88,11 @@ class Result:
         return self.passed == self.total and self.total > 0
 
 
-def run_bad(rows: list[dict[str, Any]], check: Validator, read: SnapshotReader) -> Result:
+def run_bad(rows: list[dict[str, Any]], check: Validator, snapshot: SnapshotAccess) -> Result:
     """Every row must be rejected, by one of the checks the row names."""
     failures: list[str] = []
     for row in rows:
-        verdict = check(row["finding"], read)
+        verdict = check(row["finding"], snapshot)
         if verdict.accepted:
             failures.append(f"{row['case_id']}: ACCEPTED (expected {row['expected_checks']})")
         elif verdict.check not in row["expected_checks"]:
@@ -74,10 +107,10 @@ def run_bad(rows: list[dict[str, Any]], check: Validator, read: SnapshotReader) 
     )
 
 
-def run_good(rows: list[dict[str, Any]], check: Validator, read: SnapshotReader) -> Result:
+def run_good(rows: list[dict[str, Any]], check: Validator, snapshot: SnapshotAccess) -> Result:
     failures = []
     for row in rows:
-        verdict = check(row["finding"], read)
+        verdict = check(row["finding"], snapshot)
         if not verdict.accepted:
             failures.append(f"{row['case_id']}: REJECTED by {verdict.check} ({verdict.detail})")
     return Result("good findings accepted", len(rows) - len(failures), len(rows), tuple(failures))
@@ -122,12 +155,11 @@ def report(results: list[Result]) -> str:
 
 
 def main() -> int:
-    read = tiny_reader()
+    snapshot = tiny_snapshot()
     bad = read_jsonl(DATASETS / "bad_findings.jsonl")
     good = read_jsonl(DATASETS / "good_findings.jsonl")
-    results = [run_bad(bad, validate, read), run_good(good, validate, read), *run_masking()]
-    print("eval-smoke: no model calls. Validator under test: evals.interim_validator (stand-in")
-    print("until deliverable 3.1; replay of recorded agent outputs not possible before Phase 3).")
+    results = [run_bad(bad, validate, snapshot), run_good(good, validate, snapshot), *run_masking()]
+    print("eval-smoke: no model calls. Validator under test: services.api.findings.validators.")
     print(report(results))
     return 0 if all(r.ok for r in results) else 1
 

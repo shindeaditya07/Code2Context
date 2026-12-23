@@ -324,6 +324,60 @@ def bad_rows() -> list[dict[str, Any]]:
             payload={**relationship(True, "x"), "declared": "maybe"},
             **DB,
         ),
+        bad(
+            "v8-status-verified",
+            ["V8"],
+            "a finding that supplies status Verified (OQ-10)",
+            status="Verified",
+        ),
+        bad(
+            "v8-status-candidate",
+            ["V8"],
+            "even the allowed value is rejected: a caller never supplies status (OQ-10)",
+            status="Candidate",
+        ),
+        bad(
+            "v11-relationship-declared-without-fk",
+            ["V11"],
+            "declared true, but order_line has no foreign key to orders (OQ-11)",
+            evidence=[ev(SQL, 15, 20)],
+            payload={
+                **relationship(True, "FOREIGN KEY constraint"),
+                "from_table": "order_line",
+                "from_columns": ["order_id"],
+                "to_table": "orders",
+                "to_columns": ["order_id"],
+            },
+            **{"agent": "database_discovery", "claim": "order_line references orders."},
+        ),
+        bad(
+            "v11-relationship-declared-wrong-target-columns",
+            ["V11"],
+            "the foreign key exists but the claimed target column does not match",
+            payload={**relationship(True, "x"), "to_columns": ["name"]},
+            **DB,
+        ),
+        bad(
+            "v11-table-fabricated-foreign-key",
+            ["V11"],
+            "a declared_foreign_keys entry the DDL does not contain",
+            evidence=[ev(SQL, 15, 20)],
+            payload={
+                "object": "table",
+                "name": "order_line",
+                "columns": ["line_id", "order_id", "sku", "qty"],
+                "primary_key": ["line_id"],
+                "declared_foreign_keys": ["order_id -> orders.order_id"],
+            },
+            **{"agent": "database_discovery", "claim": "order_line table."},
+        ),
+        bad(
+            "v11-table-unparseable-entry",
+            ["V11"],
+            "a declared_foreign_keys entry not written as 'columns -> table.columns'",
+            payload={**table_payload(), "declared_foreign_keys": ["orders references customer"]},
+            **{"agent": "database_discovery", "claim": "orders table."},
+        ),
     ]
 
 

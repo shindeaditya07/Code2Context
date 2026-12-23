@@ -4,7 +4,7 @@ from itertools import combinations
 from typing import Literal
 from uuid import UUID
 
-from pydantic import Field, model_validator
+from pydantic import Field, StrictBool, model_validator
 
 from .base import ContentHash, ContractModel, NonEmptyStr, SnapshotId, UtcDatetime
 
@@ -57,7 +57,7 @@ class DbRelationshipPayload(ContractModel):
     from_columns: list[str]
     to_table: NonEmptyStr
     to_columns: list[str]
-    declared: bool  # mandatory (BR section 7.7)
+    declared: StrictBool  # mandatory (BR section 7.7); 1 or "true" are not booleans (fail closed)
     basis: NonEmptyStr
 
 

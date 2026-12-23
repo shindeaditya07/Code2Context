@@ -112,7 +112,7 @@ Also: a new finding always has `status = Candidate`, never from the caller: a fi
 
 **`business_rules`:** `{condition, action, outcome, rule_kind}` where `rule_kind` is `validation` \| `calculation` \| `state_transition` \| `configuration`. All three of condition, action and outcome are required and non-empty (section 7.16). Two rules that differ in a condition or threshold are two findings.
 
-**`database_discovery`:** either `{object: "table", name, columns[], primary_key[], declared_foreign_keys[]}` or `{object: "relationship", from_table, from_columns[], to_table, to_columns[], declared: boolean, basis}`. `declared` is mandatory (section 7.7).
+**`database_discovery`:** either `{object: "table", name, columns[], primary_key[], declared_foreign_keys[]}` or `{object: "relationship", from_table, from_columns[], to_table, to_columns[], declared: boolean, basis}`. `declared` is mandatory and must be a JSON boolean (section 7.7). Each `declared_foreign_keys` entry is written `col[, col] -> table.col[, col]`, for example `customer_id -> customer.customer_id` or `a, b -> ship.a, b`; a schema-qualified table keeps its dots. Check V11 parses this format.
 
 **`integration`:** `{system, direction: inbound|outbound|both, protocol, data_exchanged, config_location, state: active|disabled|commented_out|unknown}` (section 7.14).
 
