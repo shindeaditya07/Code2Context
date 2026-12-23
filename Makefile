@@ -1,5 +1,5 @@
 # Single entry point for dev tasks (AGENTS.md section 2). Needs GNU make, uv, npm, docker.
-.PHONY: up down migrate lint test eval-smoke rules-check build fetch-refsys mcp-inspect eval-retrieval
+.PHONY: up down migrate lint test eval-smoke rules-check build fetch-refsys mcp-inspect eval-retrieval eval
 
 up:
 	docker compose up --build
@@ -49,3 +49,10 @@ mcp-inspect:
 EMBEDDER ?= configured
 eval-retrieval:
 	uv run python -m evals.retrieval --embedder $(EMBEDDER) $(if $(MAX_COST_INR),--max-cost-inr $(MAX_COST_INR))
+
+# Live Business Rules evaluation on a reference system (build-plan 3.7). Costs real money:
+# MAX_COST_INR is required and the run stops when spend passes it. Needs make fetch-refsys, a
+# migrated DATABASE_URL and the model settings in .env. Results go to evals/results/.
+eval:
+	@test -n "$(MAX_COST_INR)" || (echo "set MAX_COST_INR, for example make eval MAX_COST_INR=50" && exit 2)
+	uv run python -m evals.agent_eval.live --max-cost-inr $(MAX_COST_INR) $(if $(RUNS),--runs $(RUNS))

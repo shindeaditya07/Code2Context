@@ -151,3 +151,14 @@ async def test_over_stdio_with_the_official_client() -> None:
         assert list(box.specs()[0].parameters["properties"]) == ["text"]
         out = await box.call("echo", {"text": "hi", "snapshot_id": "forged"})
     assert out.text == "hi|snap-1|run-1"
+
+
+@sync
+async def test_an_error_raised_inside_the_block_reaches_the_caller_unwrapped() -> None:
+    class ProviderDown(Exception):
+        pass
+
+    params = StdioServerParameters(command=sys.executable, args=[str(ECHO)])
+    with pytest.raises(ProviderDown):  # not an ExceptionGroup from the stdio task group
+        async with open_toolbox({"echo": params}, allowlist=["echo"], hidden_values=HIDDEN):
+            raise ProviderDown
