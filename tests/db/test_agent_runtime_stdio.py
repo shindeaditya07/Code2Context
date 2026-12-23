@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 
 from services.api.agents.runtime import AgentConfig, run_agent
-from services.api.agents.toolbox import open_toolbox
+from services.api.agents.toolbox import ToolboxError, open_toolbox
 from services.api.llm.fake import FakeLLMClient
 from services.api.llm.types import PromptRef, ToolResultMessage
 from tests.agents.fakes import calls
@@ -65,11 +65,10 @@ async def test_agent_stores_a_finding_after_correcting_a_rejected_one(seeded: Se
 @sync
 async def test_there_is_no_review_or_status_tool_to_allowlist(seeded: Seeded) -> None:  # noqa: F811
     hidden = {"snapshot_id": seeded.snapshot_id, "agent_run_id": seeded.agent_run_id}
-    with pytest.raises(ExceptionGroup) as raised:  # the stdio task group wraps the error
+    with pytest.raises(ToolboxError, match="not found on any server"):
         async with open_toolbox(
             {"findings_store": params(seeded)},
             allowlist=[*ALLOW, "review_finding"],
             hidden_values=hidden,
         ):
             pytest.fail("an agent must not be able to get a review tool")
-    assert "not found on any server" in repr(raised.value)

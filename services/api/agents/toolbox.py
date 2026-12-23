@@ -149,16 +149,35 @@ async def open_toolbox(
     timeout_seconds: float = DEFAULT_TOOL_TIMEOUT_SECONDS,
 ) -> AsyncIterator[McpToolbox]:
     """Start the servers as stdio child processes and close them when the agent run ends."""
-    async with AsyncExitStack() as stack:
-        sessions: dict[str, ToolSession] = {}
-        for server_name, params in servers.items():
-            read, write = await stack.enter_async_context(stdio_client(params))
-            session = await stack.enter_async_context(ClientSession(read, write))
-            await session.initialize()
-            sessions[server_name] = session
-        yield await McpToolbox.build(
-            sessions,
-            allowlist=allowlist,
-            hidden_values=hidden_values,
-            timeout_seconds=timeout_seconds,
-        )
+    try:
+        async with AsyncExitStack() as stack:
+            sessions: dict[str, ToolSession] = {}
+            for server_name, params in servers.items():
+                read, write = await stack.enter_async_context(stdio_client(params))
+                session = await stack.enter_async_context(ClientSession(read, write))
+                await session.initialize()
+                sessions[server_name] = session
+            yield await McpToolbox.build(
+                sessions,
+                allowlist=allowlist,
+                hidden_values=hidden_values,
+                timeout_seconds=timeout_seconds,
+            )
+    except BaseExceptionGroup as group:
+        # The stdio client runs in an anyio task group, which wraps whatever the caller raised
+        # inside the block. Hand callers the error they raised (a provider error must reach the
+        # code that handles provider errors), unless several different errors occurred.
+        leaves = _leaves(group)
+        if len(leaves) == 1:
+            raise leaves[0] from None
+        raise
+
+
+def _leaves(group: BaseExceptionGroup[BaseException]) -> list[BaseException]:
+    found: list[BaseException] = []
+    for error in group.exceptions:
+        if isinstance(error, BaseExceptionGroup):
+            found.extend(_leaves(error))
+        else:
+            found.append(error)
+    return found

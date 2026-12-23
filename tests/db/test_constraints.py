@@ -229,7 +229,9 @@ def test_snapshot_deletion_cascades_and_audit_survives(migrated: None) -> None:
         )
         await conn.execute(delete(t.snapshot).where(t.snapshot.c.snapshot_id == SNAP))
         assert (await conn.execute(select(t.finding.c.id))).all() == []
-        assert len((await conn.execute(select(t.audit_log.c.audit_id))).all()) == 1
+        # Only this snapshot's rows: audit_log is append-only, so other tests' committed rows stay
+        audit = select(t.audit_log.c.audit_id).where(t.audit_log.c.snapshot_id == SNAP)
+        assert len((await conn.execute(audit)).all()) == 1
 
     run_tx(body)
 

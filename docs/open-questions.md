@@ -123,3 +123,13 @@ Append ambiguities here instead of guessing (AGENTS.md section 0). Resolve by ed
 - **`not_examined` is the model's own words.** Only the numbers are computed by the system. A model can leave something out of `not_examined`; the computed coverage is the check on that.
 - **Agent identity comes from the task text,** not injected by the runtime, to keep the documented hidden arguments to the two in `mcp-tool-contracts.md`.
 
+## OQ-17. Choices the agent evaluation made where the specs were silent (OPEN, raised 2026-12-23)
+
+- **Cites:** reference-systems.md sections 5 to 7, spec section 19, AGENTS.md section 10.
+- **Symbol matches.** Section 5 allows a match by "cites the same symbol". Findings and ground-truth rows carry no symbol field, so only line overlap is proposed. A human can still confirm a match the overlap rule missed by adding a row to `matches.jsonl` by hand.
+- **Label key.** Labels are keyed by a hash of claim, payload and evidence, not by finding ID, because IDs restart in every evaluation database. The cost is that a reworded claim needs a new label.
+- **ID stability.** Defined as "same evidence lines, same ID" between consecutive runs. Because runs share a snapshot and the matcher reuses IDs, it is near 100% whenever the evidence is unchanged. If you want it measured across separate snapshots, that needs one database per run.
+- **Invalid versus stopped.** A provider failure makes the evaluation invalid. A cost ceiling does not: the runs that finished are scored and the report says `stopped`. A model that fails the final schema (`StructuredOutputError`) is scored as a failed run, not invalid.
+- **Defaults I chose:** 3 runs (reference-systems.md asks for three), `--max-turns` 40. Neither comes from a document.
+- **Not in 3.7:** the injection fixture and its check, and a large-system ground truth.
+

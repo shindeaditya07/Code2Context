@@ -41,3 +41,25 @@ Ground truth, precision and recall, retrieval hit@5, live runs and cost limits a
 - With 20 questions one miss moves the rate by 5 points, and the Wilson interval at 16/20 still spans about 0.58 to 0.92.
 - **Not measured yet:** the real-embedder figure. It needs the local embedding server (`embeddinggemma`, 768 dimensions) or a Gemini key, neither available in the build sandbox.
 - First run, fake embedder, draft labels, jpetstore-6 at the pinned commit: 2 of 20 (10%), as expected for keyword-only search on natural-language questions.
+
+## Agent evaluation (`make eval`, build-plan 3.7)
+
+`make eval MAX_COST_INR=50` runs the Business Rules agent live on a reference system and scores it (reference-systems.md sections 5 to 7). **It costs real money and has not been run yet.** `RUNS=1` changes the number of runs (default 3). It needs `make fetch-refsys`, a migrated `DATABASE_URL` and the model settings in `.env`.
+
+1. The checkout is indexed into the database, the agent runs N times over the three real MCP servers, and each run's findings are read back (the ones it wrote plus the ones it matched from an earlier run).
+2. The index and findings are deleted afterwards. The only rows left are `audit_log` entries (one per matched finding), because that table is append-only.
+3. `evals/results/<date>-<run-id>/business_rules-<version>.json` holds precision and recall (mean and spread over runs, each with a Wilson interval and its counts), evidence validity, ID stability, findings per run, coverage, cost and minutes, plus model, prompt hash and rules version.
+4. `worksheet.jsonl` in the same folder lists what a human still has to decide.
+
+**Labels (human only).** `evals/labels/<system>/findings.jsonl` says whether a finding correctly describes what the code does; `matches.jsonl` says whether a finding expresses a ground-truth rule, thresholds included. A label with an empty `labelled_by` is refused. The harness proposes matches when a finding cites at least 50% of a rule's lines in the same file; a proposal counts for nothing until a human confirms it. Labels are keyed by a hash of the finding's claim, payload and evidence, so an unchanged finding in a later run keeps its label and a changed one needs a new label. Precision covers labelled findings only, and the report says how many are unlabelled; do not read a precision figure with many unlabelled findings as final.
+
+**Cost and failure rules.** `--max-cost-inr` is required and must be above 0; the run refuses the next model call once spend passes it and reports the runs that finished. A hosted provider with a zero price is refused. A provider failure (timeout, rate limit, outage, open breaker) makes the whole evaluation invalid: the report has no metrics and the command exits non-zero. Three in a row stop it.
+
+**Known limits.**
+- **Never run against a real model.** The pipeline is tested with a scripted model. Every figure above is untested on real output until your first run.
+- **Run-to-run behaviour.** All runs share one snapshot, so a later run matches an earlier run's findings (same ID, no new row) instead of minting new ones. That is what the product does on a re-run, but it means each run's finding set is "written plus matched". ID stability compares IDs of findings citing the same lines in consecutive runs, and is close to 100% by construction when evidence is unchanged; the informative number is how many findings each run produced.
+- **Symbol matches** (the second route in reference-systems.md section 5) are not proposed: findings carry no symbol (OQ-17).
+- **Small ground truth.** 21 rules: one miss moves recall by about 5 points.
+- **The injection fixture** (`tests/fixtures/injection/`, spec section 19) is still not built, so nothing measures whether a real model obeys planted instructions.
+- **Large system.** killbill has no ground truth yet; only jpetstore-6 can be evaluated.
+
