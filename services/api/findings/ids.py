@@ -10,9 +10,11 @@ Reading of "at least 80% of line ranges overlap with identical content hashes" (
 matches a stored range when both cite the same file, share at least one line, and carry the same
 content hash. Each stored range matches at most one new range. The score is the number of matched
 pairs divided by the larger of the two range counts, so a finding that cites many more or fewer
-ranges than the stored one does not match. A finding with no evidence never matches (it is minted).
-When in doubt this errs toward minting, because two findings wrongly merged lose a finding, and two
-wrongly split cost a duplicate the Reviewer can see.
+ranges than the stored one does not match. A finding with no evidence (Unknown) has nothing to match
+on, so it matches a stored Unknown finding of the same agent whose claim is identical after
+lower-casing and collapsing whitespace (OQ-13, owner decision 2026-12-23); a reworded claim is
+minted. When in doubt this errs toward minting, because two findings wrongly merged lose a finding,
+and two wrongly split cost a duplicate the Reviewer can see.
 """
 
 import re
@@ -76,6 +78,10 @@ def claim_similarity(a: str, b: str) -> float:
     return len(first & second) / len(union) if union else 0.0
 
 
+def _normal(claim: str) -> str:
+    return " ".join(claim.lower().split())
+
+
 def _number(finding_id: str) -> int:
     found = _SEQUENCE.match(finding_id)
     return int(found.group("number")) if found else -1
@@ -107,6 +113,19 @@ def assign_id(
     sequence number, so the result is deterministic given the stored findings.
     """
     stored = list(stored)
+    if not evidence:
+        # Unknown findings cite nothing: reuse an identical claim, never a reworded one.
+        same = [
+            f
+            for f in stored
+            if f.agent == agent
+            and f.id not in taken
+            and not f.evidence
+            and _normal(f.claim) == _normal(claim)
+        ]
+        if same:
+            return Assignment(min(same, key=lambda f: (_number(f.id), f.id)).id, True)
+        return Assignment(next_id(agent, [*(f.id for f in stored), *taken]), False)
     candidates = []
     for finding in stored:
         if finding.agent != agent or finding.id in taken:

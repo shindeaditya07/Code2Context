@@ -46,7 +46,7 @@ A malformed evidence reference (empty file, `start_line` after `end_line`, hash 
 - A claim whose target columns the extractor could not resolve (no primary key on the target) does not match.
 - `declared_foreign_keys` entries must follow the format in `data-contract.md` (OQ-12, resolved).
 - The validators check shape, evidence and declared keys. They cannot tell whether a claim is true: that is the Reviewer's job (BR-P-04).
-- Findings with no evidence are never matched, so a retried run duplicates them (OQ-13).
+- A finding with no evidence matches only a stored Unknown finding with an identical claim (case and spacing ignored); a reworded claim is a new finding (OQ-13).
 - Matching looks only at findings of the same agent in the same snapshot. Keeping an ID across snapshots is the re-check (FR-13), not built yet.
 - Claims and payload text are stored as the agent sent them. Agents only see masked tool output, and everything the server returns is masked again (BR-SEC-01), but a secret an agent wrote into a claim would be stored.
 - A cited file that exists but cannot be read gives `E_CHECK_UNAVAILABLE`, not "file missing".
