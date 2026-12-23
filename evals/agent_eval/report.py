@@ -7,7 +7,7 @@ agent (spec section 19).
 """
 
 import json
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -170,7 +170,87 @@ def write_report(out_dir: Path, report: dict[str, Any], worksheet: list[dict[str
     out_dir.mkdir(parents=True, exist_ok=True)
     target = out_dir / f"{report['agent']}-{report['agent_version']}.json"
     target.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    sheet = out_dir / "worksheet.jsonl"
     if worksheet:
-        lines = "\n".join(json.dumps(row) for row in worksheet)
-        (out_dir / "worksheet.jsonl").write_text(lines + "\n", encoding="utf-8")
+        sheet.write_text("\n".join(json.dumps(row) for row in worksheet) + "\n", encoding="utf-8")
+    else:
+        sheet.unlink(missing_ok=True)  # a stale worksheet would send a human to decided rows
     return target
+
+
+RUNS_FILE = "runs.json"
+
+
+def save_runs(
+    out_dir: Path,
+    header: Mapping[str, Any],
+    runs: Sequence[RunData],
+    invalid_refs: Sequence[EvidenceRef],
+) -> Path:
+    """Keep what the runs produced, so labels written afterwards can be scored without paying for
+    another run (`python -m evals.agent_eval.score`). `invalid_refs` are the evidence references
+    that failed verification at run time, while the snapshot still existed."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "header": dict(header),
+        "invalid_refs": [r.model_dump() for r in invalid_refs],
+        "runs": [
+            {
+                "findings": [f.model_dump() for f in r.findings],
+                "cost_inr": r.cost_inr,
+                "minutes": r.minutes,
+                "status": r.status,
+                "coverage_pct": r.coverage_pct,
+            }
+            for r in runs
+        ],
+    }
+    target = out_dir / RUNS_FILE
+    target.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    return target
+
+
+def load_runs(path: Path) -> tuple[dict[str, Any], list[RunData], set[EvidenceRef]]:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    runs = [
+        RunData(
+            [RunFinding.model_validate(f) for f in r["findings"]],
+            r["cost_inr"],
+            r["minutes"],
+            r["status"],
+            r["coverage_pct"],
+        )
+        for r in data["runs"]
+    ]
+    bad = {EvidenceRef.model_validate(r) for r in data["invalid_refs"]}
+    return dict(data["header"]), runs, bad
+
+
+def rescore(
+    results_dir: Path,
+    rules: Sequence[GroundTruthRule],
+    accept_labels: dict[str, AcceptLabel],
+    matches: Sequence[MatchLabel],
+) -> dict[str, Any]:
+    """Rebuild a report from saved runs and the labels as they are now. Rewrites the report and the
+    worksheet in place; the model is not called."""
+    header, runs, bad = load_runs(results_dir / RUNS_FILE)
+    report = build_report(
+        agent=header["agent"],
+        agent_version=header["agent_version"],
+        prompt_hash=header["prompt_hash"],
+        model=header["model"],
+        rules_version=header["rules_version"],
+        system=header["system"],
+        snapshot=header["snapshot"],
+        rules=rules,
+        runs=runs,
+        accept_labels=accept_labels,
+        matches=matches,
+        verify=lambda ref: ref not in bad,
+    )
+    for key in ("stopped", "provider_failures"):
+        if key in header:
+            report[key] = header[key]
+    write_report(results_dir, report, worksheet_rows(rules, runs, accept_labels, matches))
+    return report

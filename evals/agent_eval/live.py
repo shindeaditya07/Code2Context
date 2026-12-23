@@ -62,6 +62,7 @@ from .report import (
     load_accept_labels,
     load_ground_truth,
     load_match_labels,
+    save_runs,
     worksheet_rows,
     write_report,
 )
@@ -409,6 +410,19 @@ async def _run_all(
     report["provider_failures"] = provider_failures
     out = setup.out_root / f"{setup.today.isoformat()}-{setup.run_id}"
     write_report(out, report, [] if invalid else worksheet_rows(rules, runs, accept, matches))
+    if not invalid:
+        verify = snapshot_verifier(store_root, snap.snapshot_id, encodings)
+        bad = {ref for r in runs for f in r.findings for ref in f.evidence if not verify(ref)}
+        header = {
+            k: report[k]
+            for k in (
+                "agent", "agent_version", "prompt_hash", "model", "rules_version", "system",
+                "snapshot", "provider_failures",
+            )
+        }  # fmt: skip
+        if "stopped" in report:
+            header["stopped"] = report["stopped"]
+        save_runs(out, header, runs, sorted(bad, key=lambda r: r.model_dump_json()))
     return report
 
 
