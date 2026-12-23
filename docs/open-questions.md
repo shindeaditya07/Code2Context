@@ -87,3 +87,12 @@ Append ambiguities here instead of guessing (AGENTS.md section 0). Resolve by ed
 - **`declared` is strict.** `DbRelationshipPayload.declared` now accepts only a JSON boolean; `1`, `0` and `"true"` fail V10 (fail closed). An agent that sends text booleans will be told to retry.
 - **Unreadable DDL.** If the extractor lists an unreadable statement and a declared key is not found elsewhere, V11 raises `E_CHECK_UNAVAILABLE` rather than rejecting, because the statement might hold that key. A snapshot with one unparseable table statement therefore blocks every unmatched `declared` claim until the DDL is readable.
 - **A table finding's `name`.** V11 does not require the table to exist when `declared_foreign_keys` is empty, only that each listed key exists. Evidence (V7) is what ties the finding to the file.
+
+## OQ-13. How match-then-mint reads the spec (OPEN, raised 2026-12-23)
+
+- **Raised:** Phase 3.2. **Cites:** `spec.md` section 11 (Stable IDs) and section 10, FR-8, BR-OUT-02, BR-QA-05.
+- **"80% of line ranges overlap with identical content hashes."** Taken literally, two ranges with identical hashes have identical text, so this is close to "same file, same range". Implemented: a new range matches a stored range when they cite the same file, share at least one line and have the same hash; each stored range matches once; score = matched pairs divided by the larger range count. A re-run that cites slightly different lines (a different hash) mints a new ID. Say if you want a looser rule, for example matching on overlap alone.
+- **Two findings on the same lines in one run.** Two rules that differ only in a threshold can cite the same lines, so evidence alone would give them one ID and lose one finding. Implemented: a stored finding already matched or minted in the current run is not matched again (`taken`). Retry of a whole run still matches, because the previous run's findings are not in `taken`.
+- **Findings with no evidence (Unknown).** There is nothing to match on, so they are always minted, and a retried run duplicates them. The spec says a retry never duplicates findings. Options: match Unknown findings on an exact normalised claim, or accept the duplicates. Not decided; the safer behaviour (no merge) is implemented.
+- **Which stored findings are passed in** (this snapshot only, or earlier snapshots of the project) is a 3.3 decision, because the finding key is `(id, snapshot_id)`.
+

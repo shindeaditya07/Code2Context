@@ -1,6 +1,7 @@
 import pytest
 
 from services.api.findings import evidence as ev
+from services.api.models.findings import Evidence
 
 
 @pytest.mark.rule("BR-QA-04")
@@ -49,3 +50,41 @@ def test_decode_uses_the_stored_encoding() -> None:
 
 def test_raw_bytes_hash_format() -> None:
     assert ev.hash_bytes(b"x").startswith("sha256:") and len(ev.hash_bytes(b"x")) == 71
+
+
+def _ref(start: int, end: int, text: str = "a\nb\nc\n", file: str = "F.java") -> Evidence:
+    return Evidence(
+        file=file, start_line=start, end_line=end, content_hash=ev.hash_range(text, start, end)
+    )
+
+
+@pytest.mark.rule("BR-QA-04")
+def test_verify_ref_ok_for_a_matching_reference() -> None:
+    assert ev.verify_ref(_ref(1, 2), {"F.java": "a\nb\nc\n"}.get) == "ok"
+
+
+@pytest.mark.rule("BR-QA-04")
+@pytest.mark.parametrize(
+    ("ref", "files", "expected"),
+    [
+        (_ref(1, 2, file="../x"), {}, "unsafe_path"),
+        (_ref(1, 2, file="/etc/x"), {}, "unsafe_path"),
+        (_ref(1, 2, file="a\\b"), {}, "unsafe_path"),
+        (_ref(1, 2), {}, "missing_file"),
+        (_ref(1, 2), {"F.java": "a\n"}, "range_outside"),
+        (_ref(1, 2), {"F.java": "a\nB\n"}, "hash_mismatch"),
+    ],
+)
+def test_verify_ref_reports_each_failure(
+    ref: Evidence, files: dict[str, str], expected: str
+) -> None:
+    assert ev.verify_ref(ref, files.get) == expected
+
+
+@pytest.mark.rule("BR-QA-04")
+def test_verify_ref_lets_reader_errors_propagate() -> None:
+    def broken(path: str) -> str | None:
+        raise OSError("store down")
+
+    with pytest.raises(OSError):
+        ev.verify_ref(_ref(1, 2), broken)

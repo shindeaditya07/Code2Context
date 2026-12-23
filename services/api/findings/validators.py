@@ -13,7 +13,6 @@ Input is what an agent sends to `create_finding`: no `id`, `status` or `snapshot
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from itertools import combinations
-from pathlib import PurePosixPath
 
 from pydantic import ValidationError
 
@@ -23,7 +22,7 @@ from services.api.findings.errors import (
     RuleViolation,
     Violation,
 )
-from services.api.findings.evidence import hash_range
+from services.api.findings.evidence import verify_ref
 from services.api.indexing.ddl import SchemaModel
 from services.api.models.base import ContractModel, NonEmptyStr
 from services.api.models.findings import (
@@ -114,29 +113,24 @@ def check_v6(draft: FindingDraft) -> Violation | None:
     return None
 
 
-def _unsafe(path: str) -> bool:
-    posix = PurePosixPath(path)
-    return posix.is_absolute() or ".." in posix.parts or "\\" in path
+_REF_PROBLEMS: dict[str, str] = {
+    "unsafe_path": "the path is outside the snapshot.",
+    "missing_file": "the file is not in the snapshot.",
+    "range_outside": "the line range is outside the file.",
+    "hash_mismatch": "the content hash does not match.",
+}
 
 
 def check_v7(draft: FindingDraft, snapshot: SnapshotAccess) -> Violation | None:
     """V7 (BR-QA-04): every evidence reference exists in the snapshot, its range lies inside the
     file, and its hash matches. The system never corrects a reference."""
     for number, item in enumerate(draft.evidence, 1):
-        if _unsafe(item.file):
-            return Violation("V7", f"Evidence {number}: the path is outside the snapshot.")
         try:
-            text = snapshot.read(item.file)
+            status = verify_ref(item, snapshot.read)
         except Exception as error:  # fail closed: any reader error means the check cannot run
             raise CheckUnavailable("V7", "the snapshot could not be read") from error
-        if text is None:
-            return Violation("V7", f"Evidence {number}: the file is not in the snapshot.")
-        try:
-            actual = hash_range(text, item.start_line, item.end_line)
-        except ValueError:
-            return Violation("V7", f"Evidence {number}: the line range is outside the file.")
-        if actual != item.content_hash:
-            return Violation("V7", f"Evidence {number}: the content hash does not match.")
+        if status != "ok":
+            return Violation("V7", f"Evidence {number}: {_REF_PROBLEMS[status]}")
     return None
 
 
