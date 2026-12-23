@@ -24,6 +24,12 @@ from evals.agent_eval.live import (
     run_evaluation,
 )
 from evals.agent_eval.models import EvidenceRef, RunFinding
+from evals.agent_eval.report import (
+    load_accept_labels,
+    load_ground_truth,
+    load_match_labels,
+    rescore,
+)
 from services.api.agents.business_rules import agent_version
 from services.api.db import schema as t
 from services.api.findings.evidence import hash_range
@@ -80,6 +86,26 @@ def one_run() -> list[ChatResult | Exception]:
     return [calls(("create_finding", {"finding": good})), calls(("finish", {})), say(RESULT)]
 
 
+def write_labels(labels_dir: Path) -> None:
+    ref = EvidenceRef(file=PATH, start_line=9, end_line=13, content_hash=hash_range(JAVA, 9, 13))
+    key = RunFinding(
+        id="BR-R-0001",
+        kind="code_fact",
+        claim=finding()["claim"],
+        confidence="Certain",
+        payload=RULE,
+        evidence=[ref],
+    ).key
+    who = {"labelled_by": NAME, "labelled_on": "2026-12-23"}
+    (labels_dir / "findings.jsonl").write_text(
+        json.dumps({"finding_key": key, "accepted": True, **who}) + "\n", encoding="utf-8"
+    )
+    (labels_dir / "matches.jsonl").write_text(
+        json.dumps({"gt_id": "GT-0001", "finding_key": key, "confirmed": True, **who}) + "\n",
+        encoding="utf-8",
+    )
+
+
 def setup(tmp_path: Path, labels: bool = False, runs: int = 2) -> EvalSetup:
     refsys = tmp_path / "refsys"
     write(refsys, PATH, JAVA)
@@ -93,25 +119,7 @@ def setup(tmp_path: Path, labels: bool = False, runs: int = 2) -> EvalSetup:
     labels_dir = tmp_path / "labels"
     labels_dir.mkdir()
     if labels:
-        ref = EvidenceRef(
-            file=PATH, start_line=9, end_line=13, content_hash=hash_range(JAVA, 9, 13)
-        )
-        key = RunFinding(
-            id="BR-R-0001",
-            kind="code_fact",
-            claim=finding()["claim"],
-            confidence="Certain",
-            payload=RULE,
-            evidence=[ref],
-        ).key
-        who = {"labelled_by": NAME, "labelled_on": "2026-12-23"}
-        (labels_dir / "findings.jsonl").write_text(
-            json.dumps({"finding_key": key, "accepted": True, **who}) + "\n", encoding="utf-8"
-        )
-        (labels_dir / "matches.jsonl").write_text(
-            json.dumps({"gt_id": "GT-0001", "finding_key": key, "confirmed": True, **who}) + "\n",
-            encoding="utf-8",
-        )
+        write_labels(labels_dir)
     return EvalSetup(
         system="tiny", refsys=refsys, runs=runs, max_turns=8, out_root=tmp_path / "results",
         labels_dir=labels_dir, ground_truth=truth, run_id="abc12345", today=date(2026, 12, 23),
@@ -178,6 +186,18 @@ async def test_without_labels_nothing_is_counted_and_a_worksheet_is_written(tmp_
     ]
     assert [r["file"] for r in rows] == ["findings.jsonl", "matches.jsonl"]
     assert all(r["labelled_by"] == "" for r in rows)
+    # Labels written afterwards are scored from the saved runs, with no model call.
+    write_labels(cfg.labels_dir)
+    saved = cfg.out_root / "2026-12-23-abc12345"
+    scored = rescore(
+        saved,
+        load_ground_truth(cfg.ground_truth),
+        load_accept_labels(cfg.labels_dir / "findings.jsonl"),
+        load_match_labels(cfg.labels_dir / "matches.jsonl"),
+    )
+    assert scored["precision"]["mean"] == 1.0 and scored["recall"]["mean"] == 1.0
+    assert scored["evidence_validity"]["value"] == 1.0
+    assert not (saved / "worksheet.jsonl").exists()  # nothing left to label
 
 
 @sync

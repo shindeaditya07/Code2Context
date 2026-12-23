@@ -203,3 +203,23 @@ def test_the_worksheet_lists_only_what_a_human_has_not_decided_and_never_fills_a
         out.name == "business_rules-0.1.0.json" and (tmp_path / "r" / "worksheet.jsonl").is_file()
     )
     assert load_accept_labels(tmp_path / "missing.jsonl") == {}
+
+
+def test_saved_runs_are_rescored_with_the_labels_as_they_are_now(tmp_path: Path) -> None:
+    from evals.agent_eval.report import load_runs, rescore, save_runs  # noqa: PLC0415
+
+    a, b = finding("BR-R-0001", ref(1, 5)), finding("BR-R-0002", ref(20, 25))
+    runs = [RunData([a, b], 1.0, 1.0, "finished", 50.0)]
+    header = {
+        "agent": "business_rules", "agent_version": "0.1.0", "prompt_hash": "sha256:x",
+        "model": "m", "rules_version": "0.1", "system": "s", "snapshot": "abc",
+    }  # fmt: skip
+    save_runs(tmp_path, header, runs, [ref(20, 25)])  # b's evidence failed at run time
+    assert load_runs(tmp_path / "runs.json")[2] == {ref(20, 25)}
+    rules = [rule("GT-1", 1, 5)]
+    before = rescore(tmp_path, rules, {}, [])
+    assert before["precision"]["mean"] is None and before["recall"]["mean"] == 0.0
+    assert before["evidence_validity"]["value"] == 0.5  # reused from run time, not recomputed
+    after = rescore(tmp_path, rules, {a.key: accept(a, True)}, [confirm("GT-1", a)])
+    assert after["precision"]["mean"] == 1.0 and after["recall"]["mean"] == 1.0
+    assert (tmp_path / "worksheet.jsonl").is_file()  # b is still unlabelled

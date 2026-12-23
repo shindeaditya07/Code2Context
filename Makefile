@@ -1,5 +1,5 @@
 # Single entry point for dev tasks (AGENTS.md section 2). Needs GNU make, uv, npm, docker.
-.PHONY: up down migrate lint test eval-smoke rules-check build fetch-refsys mcp-inspect eval-retrieval eval
+.PHONY: up down migrate lint test eval-smoke rules-check build fetch-refsys mcp-inspect eval-retrieval eval eval-score
 
 up:
 	docker compose up --build
@@ -56,3 +56,9 @@ eval-retrieval:
 eval:
 	@test -n "$(MAX_COST_INR)" || (echo "set MAX_COST_INR, for example make eval MAX_COST_INR=50" && exit 2)
 	uv run python -m evals.agent_eval.live --max-cost-inr $(MAX_COST_INR) $(if $(RUNS),--runs $(RUNS))
+
+# Score a finished live run with the labels as they are now. No model call, no cost.
+# make eval-score DIR=evals/results/<date>-<run-id>
+eval-score:
+	@test -n "$(DIR)" || (echo "set DIR, for example make eval-score DIR=evals/results/2026-12-24-abc12345" && exit 2)
+	uv run python -m evals.agent_eval.score $(DIR)
