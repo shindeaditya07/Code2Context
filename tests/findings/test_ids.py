@@ -237,3 +237,39 @@ def test_running_the_fixture_findings_twice_keeps_every_id() -> None:
     second = run(with_evidence, library)
     assert second == first
     assert library == snapshot_of_first  # nothing new was minted on the second run
+
+
+# ---- Unknown findings (no evidence), OQ-13 ----------------------------------------------
+
+
+def test_an_unknown_finding_reuses_an_identical_claim_ignoring_case_and_spacing() -> None:
+    old = [stored("BR-R-0001", "The caller is not visible.")]
+    again = assign_id("business_rules", "  the CALLER is   not visible. ", [], old)
+    assert again == Assignment("BR-R-0001", True)
+
+
+def test_a_reworded_unknown_claim_is_minted() -> None:
+    old = [stored("BR-R-0001", "The caller is not visible.")]
+    assert assign_id("business_rules", "The caller is hidden.", [], old) == Assignment(
+        "BR-R-0002", False
+    )
+
+
+def test_an_unknown_never_matches_a_finding_with_evidence_or_another_agent_or_a_taken_id() -> None:
+    claim = "Same words."
+    with_evidence = [stored("BR-R-0001", claim, ref(1, 2))]
+    assert assign_id("business_rules", claim, [], with_evidence).matched is False
+    other = [stored("DB-T-0001", claim, agent="database_discovery")]
+    assert assign_id("business_rules", claim, [], other).matched is False
+    once = [stored("BR-R-0001", claim)]
+    assert assign_id("business_rules", claim, [], once, taken={"BR-R-0001"}).matched is False
+
+
+def test_a_finding_with_evidence_never_matches_a_stored_unknown() -> None:
+    old = [stored("BR-R-0001", "Same words.")]
+    assert assign_id("business_rules", "Same words.", [ref(1, 2)], old).matched is False
+
+
+def test_the_lowest_number_wins_when_two_stored_unknowns_have_the_same_claim() -> None:
+    old = [stored("BR-R-0003", "Same."), stored("BR-R-0002", "Same.")]
+    assert assign_id("business_rules", "Same.", [], old) == Assignment("BR-R-0002", True)

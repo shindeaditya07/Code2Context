@@ -88,20 +88,20 @@ Append ambiguities here instead of guessing (AGENTS.md section 0). Resolve by ed
 - **Unreadable DDL.** If the extractor lists an unreadable statement and a declared key is not found elsewhere, V11 raises `E_CHECK_UNAVAILABLE` rather than rejecting, because the statement might hold that key. A snapshot with one unparseable table statement therefore blocks every unmatched `declared` claim until the DDL is readable.
 - **A table finding's `name`.** V11 does not require the table to exist when `declared_foreign_keys` is empty, only that each listed key exists. Evidence (V7) is what ties the finding to the file.
 
-## OQ-13. How match-then-mint reads the spec (OPEN, raised 2026-12-23)
+## OQ-13. How match-then-mint reads the spec (RESOLVED 2026-12-23)
 
 - **Raised:** Phase 3.2. **Cites:** `spec.md` section 11 (Stable IDs) and section 10, FR-8, BR-OUT-02, BR-QA-05.
-- **"80% of line ranges overlap with identical content hashes."** Taken literally, two ranges with identical hashes have identical text, so this is close to "same file, same range". Implemented: a new range matches a stored range when they cite the same file, share at least one line and have the same hash; each stored range matches once; score = matched pairs divided by the larger range count. A re-run that cites slightly different lines (a different hash) mints a new ID. Say if you want a looser rule, for example matching on overlap alone.
+- **"80% of line ranges overlap with identical content hashes."** Taken literally, two ranges with identical hashes have identical text, so this is close to "same file, same range". Implemented: a new range matches a stored range when they cite the same file, share at least one line and have the same hash; each stored range matches once; score = matched pairs divided by the larger range count. A re-run that cites slightly different lines (a different hash) mints a new ID. **Decided (owner, 2026-12-23): keep this strict rule until a live run shows real churn.**
 - **Two findings on the same lines in one run.** Two rules that differ only in a threshold can cite the same lines, so evidence alone would give them one ID and lose one finding. Implemented: a stored finding already matched or minted in the current run is not matched again (`taken`). Retry of a whole run still matches, because the previous run's findings are not in `taken`.
-- **Findings with no evidence (Unknown).** There is nothing to match on, so they are always minted, and a retried run duplicates them. The spec says a retry never duplicates findings. Options: match Unknown findings on an exact normalised claim, or accept the duplicates. Not decided; the safer behaviour (no merge) is implemented.
+- **Findings with no evidence (Unknown).** Resolved (owner, 2026-12-23): an Unknown finding reuses the ID of a stored Unknown finding of the same agent with an identical claim (lower-cased, whitespace collapsed). A reworded claim is minted, and a claim in the same run is not matched twice. `missing_input` is not compared.
 - **Which stored findings are passed in:** decided in 3.3: this snapshot only, same agent. Keeping an ID on a new snapshot is the re-check (FR-13).
 
-## OQ-14. What BR-HR-01 leaves out of the review state machine (PARTLY RESOLVED 2026-12-23)
+## OQ-14. What BR-HR-01 leaves out of the review state machine (RESOLVED 2026-12-23)
 
 - **Raised:** Phase 3.4. **Cites:** BR-HR-01 to BR-HR-05, FR-11, FR-13, `data-contract.md` Review.
 - **Resolved 2026-12-23 (owner decided: "yes add them"):** a decided finding (Verified, Rejected or Needs Evidence) can be reopened to Under Review. That gives Needs Evidence a way out and lets a mistaken decision be undone without editing history. Implemented in `review.TRANSITIONS`. This extends the flow in BR-HR-01; `business-rules.md` is not edited.
-- **Still open: re-check (BR-HR-05).** "Reverts to Candidate with a flag" needs a way to record that. `review.decision` has no `candidate` value and findings are never edited, so it needs a new decision value (a contract and migration change) or a separate re-check row. Decide before FR-13 is built.
-- **Still open: one-step verification.** A Candidate must go through Under Review, so the UI sends two reviews. Say if a Candidate may go straight to a decision.
+- **Decided (owner, 2026-12-23): decide when FR-13 is built.** Re-check (BR-HR-05): "Reverts to Candidate with a flag" needs a way to record that. `review.decision` has no `candidate` value and findings are never edited, so it needs a new decision value (a contract and migration change) or a separate re-check row. Decide before FR-13 is built.
+- **One-step verification: decided (owner, 2026-12-23): keep two steps.** A Candidate goes through Under Review; the UI can send both reviews with one click. `business-rules.md` is not changed.
 - **Who may do what.** All four decisions need the Reviewer role, not only Verified (BR-HR-02 names Verified). With one owner in v1 this makes no difference.
 - **Corrections to `declared` relationships** are re-checked against the DDL only when the caller supplies the snapshot; without it the review fails closed.
 
@@ -115,10 +115,10 @@ Append ambiguities here instead of guessing (AGENTS.md section 0). Resolve by ed
 - **The final structured call** sends the earlier tool turns but no tool declarations (ADR 0003 forbids both together). Whether Gemini and the local Ollama model accept tool-call history without declarations is unverified until a live run.
 - **Who writes the audit row.** The runtime reports events through `on_event` and writes nothing. Wiring them to `audit_log`, and the budget check before every model call (BR-OR-05), belong to the orchestrator (4.4).
 
-## OQ-16. Choices the Business Rules agent made where the specs were silent (OPEN, raised 2026-12-23)
+## OQ-16. Choices the Business Rules agent made where the specs were silent (PARTLY RESOLVED 2026-12-23)
 
 - **Cites:** `business-rules.md` section 7.16, BR-IN-04, FR-9, `spec.md` section 10.
-- **Coverage scope.** Spec section 10 says "an agent-defined file filter". I chose analysed files in Java, SQL, XML, properties and YAML (`SCOPE_LANGUAGES`). JSP, HTML and JavaScript are out, so a rule enforced only in a view template is outside the coverage denominator. Say if JSP should be in.
+- **Coverage scope.** Spec section 10 says "an agent-defined file filter". I chose analysed files in Java, SQL, XML, properties and YAML (`SCOPE_LANGUAGES`). JSP, HTML and JavaScript are out, so a rule enforced only in a view template is outside the coverage denominator. **Decided (owner, 2026-12-23): keep Java, SQL, XML, properties and YAML.**
 - **No percentage for an empty scope.** An empty scope gives no `coverage_pct` (null) instead of 0% or 100%.
 - **`not_examined` is the model's own words.** Only the numbers are computed by the system. A model can leave something out of `not_examined`; the computed coverage is the check on that.
 - **Agent identity comes from the task text,** not injected by the runtime, to keep the documented hidden arguments to the two in `mcp-tool-contracts.md`.

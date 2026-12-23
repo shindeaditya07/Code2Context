@@ -427,3 +427,19 @@ async def test_filter_values_and_limits_are_validated(seeded: Seeded) -> None:  
 async def test_get_finding_unknown_id_is_not_found(seeded: Seeded) -> None:  # noqa: F811
     with pytest.raises(ToolError, match="E_NOT_FOUND"):
         await fs.get_finding(ctx_of(seeded), seeded.snapshot_id, seeded.agent_run_id, "BR-R-0404")
+
+
+@sync
+async def test_a_retried_unknown_finding_with_the_same_claim_matches_and_writes_no_second_row(
+    seeded: Seeded,  # noqa: F811
+) -> None:
+    unknown = finding(
+        claim="The caller is not visible.", confidence="Unknown", evidence=[], missing_input="m"
+    )
+    first = await make(seeded, unknown)
+    retry = await add_run(seeded)
+    again = await make(seeded, unknown, retry)
+    reworded = await make(seeded, {**unknown, "claim": "Who calls this is hidden."}, retry)
+    assert (first["id"], again["id"], again["matched_existing"]) == ("BR-R-0001", "BR-R-0001", True)
+    assert (reworded["id"], reworded["matched_existing"]) == ("BR-R-0002", False)
+    assert await count(seeded, t.finding) == 2
