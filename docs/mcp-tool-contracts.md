@@ -12,7 +12,7 @@
 - **Masking.** Every text field in every result passes through `mask_text()` as the final step before returning.
 - **Coverage logging.** Every tool that returns source lines writes a `tool_call_log` row with the file paths and line ranges returned.
 - **Bounds.** List tools default to `limit=50`, maximum 200. When more results exist, the result carries `"truncated": true`.
-- **Errors.** Raise a tool error whose message starts with a code: `E_NOT_FOUND`, `E_INVALID_RANGE`, `E_LIMIT`, `E_RULE_VIOLATION:<check>`, `E_UNAVAILABLE` (a dependency such as the database or snapshot store cannot be reached), `E_INVALID_INPUT` (the input is not shaped like the tool's schema) and, from `create_finding`, `E_CHECK_UNAVAILABLE` (a validator could not run; the finding is rejected).
+- **Errors.** Raise a tool error whose message starts with a code: `E_NOT_FOUND`, `E_INVALID_RANGE`, `E_LIMIT`, `E_RULE_VIOLATION:<check>`, `E_UNAVAILABLE` (an unexpected failure; the message is fixed and carries no internal detail), `E_INVALID_INPUT` (the input is not shaped like the tool's schema) and, from `create_finding`, `E_CHECK_UNAVAILABLE` (a validator could not run; the finding is rejected).
 - **Results.** Every result includes `snapshot_id`. Line numbers are 1-based and inclusive.
 - **Descriptions are prompt text.** The docstring of each tool is shown to the model. Changing it increments the agent version (BR-CC-01).
 - **Implementation.** Official Python SDK: `from mcp.server.fastmcp import FastMCP`. One module per server under `services/mcp/` (`code_index.py`, `schema.py`, `findings_store.py`). Run locally with `make mcp-inspect SERVER=<name>`; in the app they run as stdio child processes of the API.
