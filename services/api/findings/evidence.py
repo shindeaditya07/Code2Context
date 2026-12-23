@@ -6,8 +6,11 @@ sha256 of the UTF-8 text of the range, CRLF normalised to LF, no trailing newlin
 """
 
 import hashlib
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from pathlib import PurePosixPath
+from typing import Literal
 
+from services.api.models.findings import Evidence
 from services.api.models.snapshot import Encoding
 
 HASH_PREFIX = "sha256:"
@@ -76,3 +79,31 @@ def hash_range(text: str, start_line: int, end_line: int) -> str:
 def hash_bytes(data: bytes) -> str:
     """Hash of raw bytes, for files that are not analysed as text."""
     return HASH_PREFIX + hashlib.sha256(data).hexdigest()
+
+
+RefStatus = Literal["ok", "unsafe_path", "missing_file", "range_outside", "hash_mismatch"]
+
+
+def is_unsafe_path(path: str) -> bool:
+    """A path an agent may not cite: absolute, with `..`, or using a backslash (invariant 7)."""
+    posix = PurePosixPath(path)
+    return posix.is_absolute() or ".." in posix.parts or "\\" in path
+
+
+def verify_ref(ref: Evidence, read: Callable[[str], str | None]) -> RefStatus:
+    """Check one evidence reference against the snapshot (BR-QA-04, FR-7).
+
+    `read` returns the text of a snapshot file or None when it does not exist; an error it raises
+    propagates, because the caller must fail closed (an error is never "ok"). The reference is never
+    corrected: a wrong range or hash is reported, not repaired.
+    """
+    if is_unsafe_path(ref.file):
+        return "unsafe_path"
+    text = read(ref.file)
+    if text is None:
+        return "missing_file"
+    try:
+        actual = hash_range(text, ref.start_line, ref.end_line)
+    except ValueError:
+        return "range_outside"
+    return "ok" if actual == ref.content_hash else "hash_mismatch"

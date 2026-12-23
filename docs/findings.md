@@ -1,6 +1,6 @@
 # Findings validation
 
-Status: 3.1 (validators V1 to V11). Evidence verification beyond V7, ID matching, the findings-store server and the review service arrive in 3.2 to 3.4.
+Status: 3.1 (validators V1 to V11) and 3.2 (`verify_ref`, match-then-mint IDs). The findings-store server and the review service arrive in 3.3 and 3.4.
 
 Cites: `spec.md` section 11, `data-contract.md` (Finding, Allowed combinations, Agent payloads), OQ-10, OQ-11, OQ-12.
 
@@ -9,6 +9,11 @@ Cites: `spec.md` section 11, `data-contract.md` (Finding, Allowed combinations, 
 - `services/api/findings/validators.py`: one function per check (`check_v1` to `check_v11`), plus `validate_new_finding(raw, snapshot)`, which runs them and raises on the first failure.
 - `services/api/findings/errors.py`: `RuleViolation` (code `E_RULE_VIOLATION:<check>`), `CheckUnavailable` (`E_CHECK_UNAVAILABLE`), `InvalidFindingInput` (`E_INVALID_INPUT`).
 - `SnapshotAccess` is the only way V7 and V11 reach the snapshot: `read(path)` and `schema()` (the 2.5 DDL extractor, called only when a finding claims something is declared).
+
+## Evidence and IDs (3.2)
+
+- `evidence.verify_ref(ref, read)` returns `ok`, `unsafe_path`, `missing_file`, `range_outside` or `hash_mismatch`. V7 uses it; the re-check (FR-13) will too. It never corrects a reference.
+- `ids.assign_id(agent, claim, evidence, stored, taken)` reuses the ID of the best-matching stored finding of the same agent, or mints the next sequential ID for the agent's prefix. Highest evidence score wins, then claim similarity, then the lowest number. How the spec's 80% rule is read, and its limits, are in OQ-13.
 
 ## Order and failure behaviour
 
@@ -22,3 +27,4 @@ A malformed evidence reference (empty file, `start_line` after `end_line`, hash 
 - A claim whose target columns the extractor could not resolve (no primary key on the target) does not match.
 - `declared_foreign_keys` entries must follow the format in `data-contract.md` (OQ-12, resolved).
 - The validators check shape, evidence and declared keys. They cannot tell whether a claim is true: that is the Reviewer's job (BR-P-04).
+- Findings with no evidence are never matched, so a retried run duplicates them (OQ-13).
