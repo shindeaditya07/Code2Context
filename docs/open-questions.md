@@ -96,13 +96,11 @@ Append ambiguities here instead of guessing (AGENTS.md section 0). Resolve by ed
 - **Findings with no evidence (Unknown).** There is nothing to match on, so they are always minted, and a retried run duplicates them. The spec says a retry never duplicates findings. Options: match Unknown findings on an exact normalised claim, or accept the duplicates. Not decided; the safer behaviour (no merge) is implemented.
 - **Which stored findings are passed in:** decided in 3.3: this snapshot only, same agent. Keeping an ID on a new snapshot is the re-check (FR-13).
 
-## OQ-14. What BR-HR-01 leaves out of the review state machine (OPEN, raised 2026-12-23)
+## OQ-14. What BR-HR-01 leaves out of the review state machine (PARTLY RESOLVED 2026-12-23)
 
 - **Raised:** Phase 3.4. **Cites:** BR-HR-01 to BR-HR-05, FR-11, FR-13, `data-contract.md` Review.
-- **Implemented literally:** Candidate to Under Review; Under Review to Verified, Rejected or Needs Evidence. Nothing else is allowed, so Verified, Rejected and Needs Evidence are final, and a Candidate cannot be verified in one step (the UI would send two reviews).
-- **Needs Evidence has no way out.** After new evidence a reviewer would want Needs Evidence back to Under Review. The rule does not say so.
-- **A mistaken Rejected or Verified cannot be undone.** Reviews are append-only, so the only fix today is a new finding.
-- **Re-check (BR-HR-05).** "Reverts to Candidate with a flag" needs a way to record that. `review.decision` has no `candidate` value and findings are never edited, so it needs either a new decision value (a contract change) or a separate re-check row. Decide before FR-13 is built.
+- **Resolved 2026-12-23 (owner decided: "yes add them"):** a decided finding (Verified, Rejected or Needs Evidence) can be reopened to Under Review. That gives Needs Evidence a way out and lets a mistaken decision be undone without editing history. Implemented in `review.TRANSITIONS`. This extends the flow in BR-HR-01; `business-rules.md` is not edited.
+- **Still open: re-check (BR-HR-05).** "Reverts to Candidate with a flag" needs a way to record that. `review.decision` has no `candidate` value and findings are never edited, so it needs a new decision value (a contract and migration change) or a separate re-check row. Decide before FR-13 is built.
+- **Still open: one-step verification.** A Candidate must go through Under Review, so the UI sends two reviews. Say if a Candidate may go straight to a decision.
 - **Who may do what.** All four decisions need the Reviewer role, not only Verified (BR-HR-02 names Verified). With one owner in v1 this makes no difference.
 - **Corrections to `declared` relationships** are re-checked against the DDL only when the caller supplies the snapshot; without it the review fails closed.
-

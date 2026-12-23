@@ -141,6 +141,28 @@ async def test_the_database_rejects_a_skipped_step_and_a_second_decision(seeded:
 
 
 @sync
+@pytest.mark.rule("BR-HR-01")
+async def test_a_decided_finding_can_be_reopened_and_the_history_stays(seeded: Seeded) -> None:  # noqa: F811
+    await make(seeded, finding())
+    await review(seeded, "BR-R-0001", "under_review")
+    await review(seeded, "BR-R-0001", "rejected", reason="Looked wrong.")
+    assert await status_of(seeded, "BR-R-0001") == "Rejected"
+    await review(seeded, "BR-R-0001", "under_review")  # a mistaken rejection is reopened
+    assert await status_of(seeded, "BR-R-0001") == "Under Review"
+    await review(seeded, "BR-R-0001", "verified")
+    assert await status_of(seeded, "BR-R-0001") == "Verified"
+    async with seeded.engine.begin() as conn:
+        history = await rv.list_reviews(conn, seeded.snapshot_id, "BR-R-0001")
+    assert [r["decision"] for r in history] == [
+        "under_review",
+        "rejected",
+        "under_review",
+        "verified",
+    ]
+    assert history[1]["reason"] == "Looked wrong."  # the earlier decision is still on record
+
+
+@sync
 @pytest.mark.rule("BR-HR-03")
 async def test_a_rejection_needs_a_reason_and_keeps_it(seeded: Seeded) -> None:  # noqa: F811
     await make(seeded, finding())

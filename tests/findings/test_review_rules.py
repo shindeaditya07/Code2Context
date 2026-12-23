@@ -24,6 +24,9 @@ ALLOWED = {
     ("Under Review", "verified"),
     ("Under Review", "rejected"),
     ("Under Review", "needs_evidence"),
+    ("Verified", "under_review"),  # reopen (OQ-14)
+    ("Rejected", "under_review"),
+    ("Needs Evidence", "under_review"),
 }
 RULE = {"condition": "c", "action": "a", "outcome": "o", "rule_kind": "validation"}
 DDL = (

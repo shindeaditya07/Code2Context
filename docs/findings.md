@@ -28,7 +28,7 @@ The status a reader sees is derived from the latest `review` row; the stored sta
 `services/api/findings/review.py` is a plain module for the API. It is not an MCP tool and no `services/mcp` file imports it (a test checks both), so no agent can review (BR-P-04, BR-HR-02).
 
 - **Role.** `submit_review` calls `require_reviewer(actor)` itself: only an `Actor` holding the `reviewer` role (the owner, in v1) can record any decision. The API route must still pass the session's real roles.
-- **Transitions (BR-HR-01).** Candidate to Under Review; Under Review to Verified, Rejected or Needs Evidence. Everything else is `InvalidTransition`. The table is `review.TRANSITIONS`; what it leaves out is OQ-14.
+- **Transitions (BR-HR-01, OQ-14).** Candidate to Under Review; Under Review to Verified, Rejected or Needs Evidence; and any decided finding back to Under Review (reopen: the way out of Needs Evidence and the way to undo a mistake, with every earlier review kept). Everything else is `InvalidTransition`. The table is `review.TRANSITIONS`.
 - **Reason (BR-HR-03).** A rejection needs a non-blank reason. The database also enforces it.
 - **Overlay (BR-HR-04).** A review is a new `review` row. A correction may change only `claim` and `payload`; the corrected finding is re-validated (V1 to V6, V9, V10, and V7 and V11 when a snapshot is supplied, `CheckUnavailable` if a corrected `declared` claim has none). `effective_view` lays corrections over the original for display; the original is never changed. The database refuses UPDATE and DELETE on `finding`, `evidence` and `review`.
 - **Audit.** Every decision writes an `audit_log` row (`review_decision`, actor, finding, decision).
@@ -51,4 +51,4 @@ A malformed evidence reference (empty file, `start_line` after `end_line`, hash 
 - Claims and payload text are stored as the agent sent them. Agents only see masked tool output, and everything the server returns is masked again (BR-SEC-01), but a secret an agent wrote into a claim would be stored.
 - A cited file that exists but cannot be read gives `E_CHECK_UNAVAILABLE`, not "file missing".
 - Review status is the latest review by `created_at`. Two reviews with the same timestamp would be ambiguous; the lock makes that impossible in practice.
-- Re-check on a new snapshot (BR-HR-05, FR-13) is not built, and the review table has no decision that returns a finding to Candidate (OQ-14).
+- Re-check on a new snapshot (BR-HR-05, FR-13) is not built, and the review table has no decision that returns a finding to Candidate (OQ-14, still open).
