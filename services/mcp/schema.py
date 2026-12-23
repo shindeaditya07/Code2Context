@@ -50,7 +50,9 @@ def _read(root: Path, rel: str, encoding: Encoding) -> str:
     return evidence.decode_source(resolve_inside(root, rel).read_bytes(), encoding)
 
 
-async def _load(conn: AsyncConnection, scope: Scope) -> tuple[ddl.SchemaModel, dict[str, str]]:
+async def load_schema(
+    conn: AsyncConnection, scope: Scope
+) -> tuple[ddl.SchemaModel, dict[str, str]]:
     """Extract the schema from the snapshot's non-excluded SQL files; also return their text."""
     rows = (
         await conn.execute(
@@ -101,7 +103,7 @@ async def list_tables(
     async def body(
         conn: AsyncConnection, scope: Scope
     ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-        model, _ = await _load(conn, scope)
+        model, _ = await load_schema(conn, scope)
         shown = model.tables[:limit]
         result = {
             "tables": [
@@ -136,7 +138,7 @@ async def get_table(
     async def body(
         conn: AsyncConnection, scope: Scope
     ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-        model, texts = await _load(conn, scope)
+        model, texts = await load_schema(conn, scope)
         found = model.definitions(name)
         if not found:
             raise not_found(f"table {name}")
@@ -180,7 +182,7 @@ async def list_relationships(
     async def body(
         conn: AsyncConnection, scope: Scope
     ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-        model, _ = await _load(conn, scope)
+        model, _ = await load_schema(conn, scope)
         rels = ddl.relationships(model, include_implied)
         result = {
             "relationships": [
@@ -219,7 +221,7 @@ async def list_objects(
     async def body(
         conn: AsyncConnection, scope: Scope
     ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-        model, _ = await _load(conn, scope)
+        model, _ = await load_schema(conn, scope)
         matching = [o for o in model.objects if o.kind == kind]
         shown = matching[:limit]
         result = {

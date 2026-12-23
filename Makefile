@@ -37,7 +37,7 @@ build:
 fetch-refsys:
 	uv run python scripts/fetch_reference_systems.py
 
-# Open one MCP server in the MCP Inspector: make mcp-inspect SERVER=code_index|schema.
+# Open one MCP server in the MCP Inspector: make mcp-inspect SERVER=code_index|schema|findings_store.
 # Needs npx and DATABASE_URL / SNAPSHOT_STORE_PATH in the environment. Not run in CI.
 SERVER ?= code_index
 mcp-inspect:

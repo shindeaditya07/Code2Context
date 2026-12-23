@@ -289,11 +289,10 @@ PURE_CHECKS: tuple[Callable[[FindingDraft], Violation | None], ...] = (
 )
 
 
-def validate_new_finding(raw: Mapping[str, object], snapshot: SnapshotAccess) -> FindingDraft:
-    """Run V1 to V11 on what an agent submitted; return the validated draft or raise.
+def validate_submission(raw: Mapping[str, object]) -> FindingDraft:
+    """The checks that need no snapshot: V8, shape, V1 to V6, V9, V10 and the payload shape.
 
-    Raises `RuleViolation` on the first failed check, `CheckUnavailable` when a check cannot run,
-    and `InvalidFindingInput` when the submission is not shaped like a finding.
+    Split out so an async caller can fetch only the snapshot data the later checks need.
     """
     violation = check_v8(raw)
     if violation is not None:
@@ -304,8 +303,28 @@ def validate_new_finding(raw: Mapping[str, object], snapshot: SnapshotAccess) ->
         if violation is not None:
             raise RuleViolation(violation)
     check_payload_shape(draft)
+    return draft
+
+
+def claims_declared(draft: FindingDraft) -> bool:
+    """True when V11 will need the DDL extraction for this finding."""
+    return bool(_declared_claims(draft))
+
+
+def verify_against_snapshot(draft: FindingDraft, snapshot: SnapshotAccess) -> None:
+    """V7 then V11, the two checks that read the snapshot."""
     for needs_snapshot in (check_v7, check_v11):
         violation = needs_snapshot(draft, snapshot)
         if violation is not None:
             raise RuleViolation(violation)
+
+
+def validate_new_finding(raw: Mapping[str, object], snapshot: SnapshotAccess) -> FindingDraft:
+    """Run V1 to V11 on what an agent submitted; return the validated draft or raise.
+
+    Raises `RuleViolation` on the first failed check, `CheckUnavailable` when a check cannot run,
+    and `InvalidFindingInput` when the submission is not shaped like a finding.
+    """
+    draft = validate_submission(raw)
+    verify_against_snapshot(draft, snapshot)
     return draft

@@ -73,6 +73,12 @@ Runs checks V1 to V11 (`spec.md` section 6). On success returns
 `{id, status: "Candidate", matched_existing: bool}`.
 On failure raises `E_RULE_VIOLATION:V<n>` with a one-line explanation the agent can act on.
 
+Implementation notes (3.3):
+- A finding that matches an existing one (match-then-mint, `spec.md` section 11) returns `matched_existing: true` with the existing ID and its current status, and writes nothing: a stored finding is never overwritten.
+- `agent` and `agent_version` must equal those of the agent run, and the run must be `running`; otherwise `E_INVALID_INPUT`. A finding with more than 20 evidence references is `E_LIMIT`.
+- Evidence can only cite analysed files: a file excluded at ingest is "not in the snapshot" (V7).
+- `status` in `list_findings` and `get_finding` is derived: `Candidate` until a review exists, then the latest review's decision.
+
 ### `list_findings(agent=None, kind=None, status=None, min_confidence=None, limit=50)`
 
 Returns finding summaries: `{id, agent, kind, claim, confidence, status, evidence_count}`. Used by Architecture and Full KT to read other agents' output.
