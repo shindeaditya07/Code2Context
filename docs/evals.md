@@ -17,7 +17,7 @@ Each rate prints with a 95% Wilson interval (`evals/stats.py`). With 36 rows, a 
 
 ## Known limits (read before trusting a green run)
 
-- **The validator under test is a stand-in.** `evals/interim_validator.py` maps the `Finding` model's errors to V1 to V7, V9 and V10, and does the V7 evidence check with `findings/evidence.py`. The real validators are deliverable 3.1; the runner then switches to them and the stand-in is deleted. A pass today shows the corpora and the models agree, not that the final validators are right.
+- **The validator under test is the real one.** `evals/runner.py` calls `services/api/findings/validators.py` (3.1) over the tiny fixture, with DDL extraction for V11. The runner reports a rejection by `V1` to `V11`, `E_CHECK_UNAVAILABLE` or `E_INVALID_INPUT`; a bad row passes only if its own expected check fires. The corpora were written before the validators and the validators passed them on the first run, so a pass shows the two agree, not that either is complete: add a row whenever a real finding is wrongly accepted or rejected.
 - **No replay of recorded agent outputs yet.** There is no agent, ID matcher or renderer to replay through. `FakeLLMClient` (`services/api/llm/fake.py`) is ready for that.
 - **V8 and the "inferred but declared" case are not in the corpus** (OQ-10, OQ-11).
 - **The injection fixture is not built yet** (`tests/fixtures/injection/`, Phase 2). Retrieval questions exist as a draft (below).

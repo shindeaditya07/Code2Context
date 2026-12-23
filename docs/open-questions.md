@@ -76,3 +76,12 @@ Append ambiguities here instead of guessing (AGENTS.md section 0). Resolve by ed
 - **Raised:** Phase 1.8. **Cites:** `spec.md` section 11 V10, AGENTS.md section 10 (adversarial tests), BR section 7.7.
 - V10 only requires that a relationship payload carries `declared`. A relationship inferred from column names but sent with `declared: true` passes V10, and V7 passes too if the cited lines are real. AGENTS.md lists this case as a mandatory adversarial test.
 - A check could compare `declared: true` with the table's declared foreign keys in the schema server (Phase 2). Until someone decides, this case is caught only by the human Reviewer. Decide whether it becomes a new check (V11) in 3.1.
+
+## OQ-12. Validator edge cases 3.1 had to decide (OPEN, raised 2026-12-23)
+
+- **Raised:** Phase 3.1. **Cites:** `spec.md` section 11, `data-contract.md` Agent payloads, `mcp-tool-contracts.md` section 1.
+- **Format of `declared_foreign_keys`.** The contract only gives the example `customer_id -> customer.customer_id`. V11 parses `col[, col] -> table.col[, col]` (composite keys comma-separated, schema-qualified tables keep their dots). An entry in any other shape is rejected as V11. Confirm this format, or give another one.
+- **Input errors have no code.** A submission that is not shaped like a finding (unknown or missing field, an agent-supplied `id` or `snapshot_id`, a malformed non-evidence payload) raises `InvalidFindingInput`, code `E_INVALID_INPUT`. The contract lists only `E_NOT_FOUND`, `E_INVALID_RANGE`, `E_LIMIT` and `E_RULE_VIOLATION:<check>`, and `E_UNAVAILABLE` was added in 2.4 the same way. Add both to `mcp-tool-contracts.md` section 1, or map this one to `E_RULE_VIOLATION`.
+- **`declared` is strict.** `DbRelationshipPayload.declared` now accepts only a JSON boolean; `1`, `0` and `"true"` fail V10 (fail closed). An agent that sends text booleans will be told to retry.
+- **Unreadable DDL.** If the extractor lists an unreadable statement and a declared key is not found elsewhere, V11 raises `E_CHECK_UNAVAILABLE` rather than rejecting, because the statement might hold that key. A snapshot with one unparseable table statement therefore blocks every unmatched `declared` claim until the DDL is readable.
+- **A table finding's `name`.** V11 does not require the table to exist when `declared_foreign_keys` is empty, only that each listed key exists. Evidence (V7) is what ties the finding to the file.
