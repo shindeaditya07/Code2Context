@@ -43,3 +43,30 @@ class InvalidFindingInput(Exception):
     missing fields, wrong types, an agent-supplied `id` or `snapshot_id`). It is rejected."""
 
     code = "E_INVALID_INPUT"
+
+
+class ReviewError(Exception):
+    """Base of the review service's errors. The API maps each subclass to one HTTP status
+    (services/api/exception_handlers.py, Phase 5); none carries source text."""
+
+
+class NotAReviewer(ReviewError):
+    """The actor does not hold the Reviewer role (BR-HR-02). HTTP 403."""
+
+
+class FindingNotFound(ReviewError):
+    """No such finding in the snapshot. HTTP 404."""
+
+
+class InvalidTransition(ReviewError):
+    """The decision is not allowed from the finding's current status (BR-HR-01). HTTP 409."""
+
+    def __init__(self, status: str, decision: str) -> None:
+        super().__init__(f"a finding that is {status} cannot move to {decision}")
+        self.status = status
+        self.decision = decision
+
+
+class InvalidReview(ReviewError):
+    """The review itself is malformed: a rejection without a reason (BR-HR-03), or a correction
+    that is not a valid claim or payload. HTTP 422."""

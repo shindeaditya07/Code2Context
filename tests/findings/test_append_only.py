@@ -7,7 +7,11 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).parents[2]
-FINDINGS_CODE = ["services/api/findings/store.py", "services/mcp/findings_store.py"]
+FINDINGS_CODE = [
+    "services/api/findings/store.py",
+    "services/api/findings/review.py",
+    "services/mcp/findings_store.py",
+]
 
 
 def calls(path: Path) -> set[str]:
@@ -32,3 +36,17 @@ def test_only_the_store_inserts_into_finding_and_evidence() -> None:
         if inserts and path.relative_to(ROOT).as_posix() != "services/api/findings/store.py":
             offenders.append(path.relative_to(ROOT).as_posix())
     assert offenders == []
+
+
+def test_no_mcp_server_can_reach_the_review_service() -> None:
+    """BR-P-04, BR-HR-02: review is not an MCP tool, so no server imports the review module."""
+    for path in sorted((ROOT / "services" / "mcp").rglob("*.py")):
+        source = path.read_text(encoding="utf-8")
+        assert "findings.review" not in source and "findings import review" not in source, path
+        assert "submit_review" not in source, path
+
+
+def test_the_review_service_only_inserts_review_and_audit_rows() -> None:
+    source = (ROOT / "services/api/findings/review.py").read_text(encoding="utf-8")
+    inserts = [line.strip() for line in source.splitlines() if "sa.insert(" in line]
+    assert inserts == ["sa.insert(t.review).values(", "sa.insert(t.audit_log).values("]
