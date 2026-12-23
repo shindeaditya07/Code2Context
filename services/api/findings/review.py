@@ -42,8 +42,8 @@ REVIEWER_ROLE = "reviewer"
 CORRECTABLE_FIELDS = frozenset({"claim", "payload"})  # data-contract.md: Review.correction
 
 # BR-HR-01: Candidate -> Under Review -> Verified / Rejected / Needs Evidence. Anything not listed
-# is refused. A decided finding can be reopened to Under Review (OQ-14, owner decision 2026-12-23): it
-# is the way out of Needs Evidence once evidence arrives, and the way to undo a mistaken decision
+# is refused. A decided finding can be reopened to Under Review (OQ-14, owner decision 2026-12-23):
+# the way out of Needs Evidence once evidence arrives, and the way to undo a mistaken decision
 # without editing history; the earlier reviews stay as rows.
 TRANSITIONS: dict[str, frozenset[str]] = {
     "Candidate": frozenset({"under_review"}),
