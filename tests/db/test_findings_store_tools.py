@@ -281,7 +281,9 @@ async def test_declared_relationships_are_checked_against_the_ddl(seeded: Seeded
 @sync
 async def test_an_unreadable_cited_file_or_schema_fails_closed(seeded: Seeded) -> None:  # noqa: F811
     run = await add_run(seeded, "database_discovery")
-    tree_file(seeded, "db/schema.sql").unlink()
+    target = tree_file(seeded, "db/schema.sql")
+    target.parent.chmod(0o755)  # snapshots are read-only on disk; this test breaks one on purpose
+    target.unlink()
     await rejection(seeded, relationship(), "E_CHECK_UNAVAILABLE", run)
     await rejection(
         seeded, finding(evidence=[ref(SQL, 10, 14, file="db/schema.sql")]), "E_CHECK_UNAVAILABLE"
