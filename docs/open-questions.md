@@ -115,3 +115,11 @@ Append ambiguities here instead of guessing (AGENTS.md section 0). Resolve by ed
 - **The final structured call** sends the earlier tool turns but no tool declarations (ADR 0003 forbids both together). Whether Gemini and the local Ollama model accept tool-call history without declarations is unverified until a live run.
 - **Who writes the audit row.** The runtime reports events through `on_event` and writes nothing. Wiring them to `audit_log`, and the budget check before every model call (BR-OR-05), belong to the orchestrator (4.4).
 
+## OQ-16. Choices the Business Rules agent made where the specs were silent (OPEN, raised 2026-12-23)
+
+- **Cites:** `business-rules.md` section 7.16, BR-IN-04, FR-9, `spec.md` section 10.
+- **Coverage scope.** Spec section 10 says "an agent-defined file filter". I chose analysed files in Java, SQL, XML, properties and YAML (`SCOPE_LANGUAGES`). JSP, HTML and JavaScript are out, so a rule enforced only in a view template is outside the coverage denominator. Say if JSP should be in.
+- **No percentage for an empty scope.** An empty scope gives no `coverage_pct` (null) instead of 0% or 100%.
+- **`not_examined` is the model's own words.** Only the numbers are computed by the system. A model can leave something out of `not_examined`; the computed coverage is the check on that.
+- **Agent identity comes from the task text,** not injected by the runtime, to keep the documented hidden arguments to the two in `mcp-tool-contracts.md`.
+
