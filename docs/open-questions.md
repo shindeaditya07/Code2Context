@@ -104,3 +104,14 @@ Append ambiguities here instead of guessing (AGENTS.md section 0). Resolve by ed
 - **Still open: one-step verification.** A Candidate must go through Under Review, so the UI sends two reviews. Say if a Candidate may go straight to a decision.
 - **Who may do what.** All four decisions need the Reviewer role, not only Verified (BR-HR-02 names Verified). With one owner in v1 this makes no difference.
 - **Corrections to `declared` relationships** are re-checked against the DDL only when the caller supplies the snapshot; without it the review fails closed.
+
+## OQ-15. How the agent runtime counts retries and stops (PARTLY RESOLVED 2026-12-23)
+
+- **Cites:** spec sections 9 and 11, AGENTS.md section 5, BR-OR-05.
+- **Resolved 2026-12-23 (owner: "at most 3 retries is okay"):** the retry limit stays at 3 and is counted as below. The other points stay open.
+- **"At most 3 times per finding" (spec section 11).** The runtime cannot tell that a corrected finding is the same finding as the rejected one, because the correction changes the text. It counts consecutive rejected `create_finding` calls instead: the fourth in a row is dropped (the model is told `E_RETRY_EXHAUSTED`, and an `AgentEvent` carries the check and agent for the audit log), and a stored finding resets the count. Other errors (`E_INVALID_INPUT`, `E_LIMIT`) do not count. An agent that alternates between two bad findings is therefore treated as correcting one.
+- **Dropped is not failed.** A dropped finding does not fail the agent. Only an exhausted final-result retry or a provider failure does (spec section 10). Say if too many drops should fail the run.
+- **`max_turns` reached.** The outcome is `max_turns`, with no final result and the findings already stored kept. The caller (4.4) must treat it as not finished, not as complete.
+- **The final structured call** sends the earlier tool turns but no tool declarations (ADR 0003 forbids both together). Whether Gemini and the local Ollama model accept tool-call history without declarations is unverified until a live run.
+- **Who writes the audit row.** The runtime reports events through `on_event` and writes nothing. Wiring them to `audit_log`, and the budget check before every model call (BR-OR-05), belong to the orchestrator (4.4).
+

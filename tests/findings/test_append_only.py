@@ -38,9 +38,12 @@ def test_only_the_store_inserts_into_finding_and_evidence() -> None:
     assert offenders == []
 
 
-def test_no_mcp_server_can_reach_the_review_service() -> None:
-    """BR-P-04, BR-HR-02: review is not an MCP tool, so no server imports the review module."""
-    for path in sorted((ROOT / "services" / "mcp").rglob("*.py")):
+@pytest.mark.parametrize("folder", ["mcp", "api/agents"])
+def test_neither_an_mcp_server_nor_the_agent_runtime_can_reach_the_review_service(
+    folder: str,
+) -> None:
+    """BR-P-04, BR-HR-02: review is not an MCP tool and no agent code imports the review module."""
+    for path in sorted((ROOT / "services" / folder).rglob("*.py")):
         source = path.read_text(encoding="utf-8")
         assert "findings.review" not in source and "findings import review" not in source, path
         assert "submit_review" not in source, path
