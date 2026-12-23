@@ -540,7 +540,7 @@ def test_valid_payloads_of_the_other_agents_pass() -> None:
         "state": "active",
     }
     assert v.validate_new_finding(submission(agent="integration", payload=integration), snapshot())
-    architecture = {
+    architecture: dict[str, Any] = {
         "component": "c",
         "layer": "l",
         "depends_on": [],
