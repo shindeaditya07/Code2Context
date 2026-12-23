@@ -20,5 +20,5 @@ A malformed evidence reference (empty file, `start_line` after `end_line`, hash 
 
 - V11 compares columns in order, case-insensitively, against foreign keys the extractor finds. It does not follow views, and it inherits the extractor's limits (`docs/indexing.md`): vendor-only syntax can land in `unreadable`.
 - A claim whose target columns the extractor could not resolve (no primary key on the target) does not match.
-- `declared_foreign_keys` has a documented but unconfirmed string format (OQ-12).
+- `declared_foreign_keys` entries must follow the format in `data-contract.md` (OQ-12, resolved).
 - The validators check shape, evidence and declared keys. They cannot tell whether a claim is true: that is the Reviewer's job (BR-P-04).

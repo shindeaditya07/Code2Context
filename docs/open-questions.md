@@ -77,7 +77,9 @@ Append ambiguities here instead of guessing (AGENTS.md section 0). Resolve by ed
 - V10 only requires that a relationship payload carries `declared`. A relationship inferred from column names but sent with `declared: true` passes V10, and V7 passes too if the cited lines are real. AGENTS.md lists this case as a mandatory adversarial test.
 - A check could compare `declared: true` with the table's declared foreign keys in the schema server (Phase 2). Until someone decides, this case is caught only by the human Reviewer. Decide whether it becomes a new check (V11) in 3.1.
 
-## OQ-12. Validator edge cases 3.1 had to decide (OPEN, raised 2026-12-23)
+## OQ-12. Validator edge cases 3.1 had to decide (RESOLVED 2026-12-23)
+
+- **Resolved 2026-12-23 (owner decided):** all three confirmed. The `declared_foreign_keys` format is now in `data-contract.md`; `E_INVALID_INPUT`, `E_UNAVAILABLE` and `E_CHECK_UNAVAILABLE` are in `mcp-tool-contracts.md` section 1; unreadable DDL gives `E_CHECK_UNAVAILABLE`. The strict `declared` boolean stands.
 
 - **Raised:** Phase 3.1. **Cites:** `spec.md` section 11, `data-contract.md` Agent payloads, `mcp-tool-contracts.md` section 1.
 - **Format of `declared_foreign_keys`.** The contract only gives the example `customer_id -> customer.customer_id`. V11 parses `col[, col] -> table.col[, col]` (composite keys comma-separated, schema-qualified tables keep their dots). An entry in any other shape is rejected as V11. Confirm this format, or give another one.
