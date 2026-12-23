@@ -1,6 +1,6 @@
 # Findings validation
 
-Status: 3.1 (validators V1 to V11) and 3.2 (`verify_ref`, match-then-mint IDs). The findings-store server and the review service arrive in 3.3 and 3.4.
+Status: 3.1 (validators V1 to V11), 3.2 (`verify_ref`, match-then-mint IDs) and 3.3 (the `findings-store` server). The review service arrives in 3.4.
 
 Cites: `spec.md` section 11, `data-contract.md` (Finding, Allowed combinations, Agent payloads), OQ-10, OQ-11, OQ-12.
 
@@ -15,6 +15,14 @@ Cites: `spec.md` section 11, `data-contract.md` (Finding, Allowed combinations, 
 - `evidence.verify_ref(ref, read)` returns `ok`, `unsafe_path`, `missing_file`, `range_outside` or `hash_mismatch`. V7 uses it; the re-check (FR-13) will too. It never corrects a reference.
 - `ids.assign_id(agent, claim, evidence, stored, taken)` reuses the ID of the best-matching stored finding of the same agent, or mints the next sequential ID for the agent's prefix. Highest evidence score wins, then claim similarity, then the lowest number. How the spec's 80% rule is read, and its limits, are in OQ-13.
 
+## The findings-store server (3.3)
+
+`services/mcp/findings_store.py` exposes `create_finding`, `list_findings` and `get_finding` and nothing else; a stdio test asserts the tool list, so a review or status tool cannot be added silently. Persistence is `services/api/findings/store.py`, the only code that inserts into `finding` and `evidence` (a test enforces both that and the absence of any update or delete).
+
+`create_finding` runs in one transaction: V8, shape, V1 to V6, V9, V10, then the run check (agent, version and `running`), then V7 and V11 against the snapshot, then an advisory lock per snapshot and agent, then match-then-mint. Any failure rolls everything back and leaves one `tool_call_log` row with the error code. A matched finding writes no finding row, only an `audit_log` entry (`finding_matched`) that lets the same run avoid matching it twice (OQ-13).
+
+The status a reader sees is derived from the latest `review` row; the stored status is always `Candidate`.
+
 ## Order and failure behaviour
 
 V8 on the raw submission, then shape, then V1 to V6, V9, V10 (pure), then the payload shape, then V7 and V11 (need the snapshot). The first failure raises; the agent gets one line naming the check and the field, never the submitted values. A check that cannot run raises `CheckUnavailable`: a reader error in V7, an extractor error in V11, or unreadable DDL when a declared key was not found. None of these is ever treated as a pass (invariant 4).
@@ -28,3 +36,6 @@ A malformed evidence reference (empty file, `start_line` after `end_line`, hash 
 - `declared_foreign_keys` entries must follow the format in `data-contract.md` (OQ-12, resolved).
 - The validators check shape, evidence and declared keys. They cannot tell whether a claim is true: that is the Reviewer's job (BR-P-04).
 - Findings with no evidence are never matched, so a retried run duplicates them (OQ-13).
+- Matching looks only at findings of the same agent in the same snapshot. Keeping an ID across snapshots is the re-check (FR-13), not built yet.
+- Claims and payload text are stored as the agent sent them. Agents only see masked tool output, and everything the server returns is masked again (BR-SEC-01), but a secret an agent wrote into a claim would be stored.
+- A cited file that exists but cannot be read gives `E_CHECK_UNAVAILABLE`, not "file missing".
