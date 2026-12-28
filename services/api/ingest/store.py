@@ -59,8 +59,12 @@ def delete_snapshot(root: Path, snapshot_id: str) -> None:
 
 
 def _remove_tree(directory: Path) -> None:
-    for current, dirs, _files in os.walk(directory):
+    # POSIX needs a writable directory to unlink; Windows refuses to delete a read-only file, so the
+    # files are made writable too. Only a whole-snapshot delete does this (BR-SEC-05).
+    for current, dirs, files in os.walk(directory):
         Path(current).chmod(stat.S_IRWXU)
         for name in dirs:
             (Path(current) / name).chmod(stat.S_IRWXU)
+        for name in files:
+            (Path(current) / name).chmod(stat.S_IRUSR | stat.S_IWUSR)
     shutil.rmtree(directory)
