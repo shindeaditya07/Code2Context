@@ -157,6 +157,29 @@ def test_delete_snapshot_removes_everything(project_dir: Path, tmp_path: Path) -
         delete_snapshot(store, "../x")
 
 
+def test_delete_makes_files_writable_first(
+    project_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Windows cannot delete a read-only file, so every file must be writable before rmtree."""
+    import shutil  # noqa: PLC0415
+
+    store = tmp_path / "store"
+    snap = run_ingest(project_dir, store).snapshot
+    real_rmtree = shutil.rmtree
+    seen: list[Path] = []
+
+    def checked(path: Path) -> None:
+        seen.extend(
+            p for p in Path(path).rglob("*") if p.is_file() and not p.stat().st_mode & stat.S_IWUSR
+        )
+        real_rmtree(path)
+
+    monkeypatch.setattr("services.api.ingest.store.shutil.rmtree", checked)
+    delete_snapshot(store, snap.snapshot_id)
+    assert seen == []
+    assert list(store.iterdir()) == []
+
+
 def test_manifest_round_trips(project_dir: Path, tmp_path: Path) -> None:
     store = tmp_path / "store"
     result = run_ingest(project_dir, store)
