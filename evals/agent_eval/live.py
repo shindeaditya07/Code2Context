@@ -288,6 +288,44 @@ def _rules_version() -> str:
     return str(json.loads((ROOT / ".rules_lock").read_text(encoding="utf-8"))["version"])
 
 
+async def run_diagnostics(
+    engine: AsyncEngine, agent_run: uuid.UUID, outcome: Any
+) -> dict[str, Any]:
+    """Why a run found what it found: turns, tokens, and which tools the model called and how
+    each call ended. Counts and codes only, never source text or model text."""
+    async with engine.connect() as conn:
+        rows = (
+            await conn.execute(
+                select(t.tool_call_log.c.tool, t.tool_call_log.c.error_code).where(
+                    t.tool_call_log.c.agent_run_id == agent_run
+                )
+            )
+        ).all()
+    calls: dict[str, dict[str, Any]] = {}
+    for tool, error in rows:
+        entry = calls.setdefault(tool, {"ok": 0, "errors": {}})
+        if error is None:
+            entry["ok"] += 1
+        else:
+            entry["errors"][error] = entry["errors"].get(error, 0) + 1
+    events: dict[str, int] = {}
+    for event in outcome.events:
+        key = f"{event.kind}:{event.tool}"
+        events[key] = events.get(key, 0) + 1
+    result = outcome.result
+    return {
+        "status": outcome.status,
+        "turns": outcome.turns,
+        "input_tokens": outcome.usage.input_tokens,
+        "output_tokens": outcome.usage.output_tokens,
+        "tool_calls": calls,
+        "events": events,
+        "final_result": None
+        if result is None
+        else {"summary_chars": len(result.summary), "not_examined": len(result.not_examined)},
+    }
+
+
 async def _run_all(
     setup: EvalSetup,
     engine: AsyncEngine,
@@ -314,6 +352,7 @@ async def _run_all(
     completed: list[tuple[uuid.UUID, RunData]] = []
     provider_failures = consecutive = 0
     last_cause = ""
+    diagnostics: list[dict[str, Any]] = []
     invalid: str | None = None
     stopped: str | None = None
     prompt_hash = ""
@@ -351,6 +390,7 @@ async def _run_all(
                     max_turns=setup.max_turns, temperature=settings.llm_temperature,
                 )  # fmt: skip
             status, coverage_pct = outcome.outcome.status, outcome.coverage.pct
+            diagnostics.append(await run_diagnostics(engine, agent_run, outcome.outcome))
             consecutive = 0
         except CostCeilingError as error:
             stopped = str(error)
@@ -412,6 +452,7 @@ async def _run_all(
     if stopped is not None and invalid is None:
         report["stopped"] = stopped  # the cut run is dropped; the others are scored
     report["provider_failures"] = provider_failures
+    report["diagnostics"] = diagnostics
     out = setup.out_root / f"{setup.today.isoformat()}-{setup.run_id}"
     write_report(out, report, [] if invalid else worksheet_rows(rules, runs, accept, matches))
     if not invalid:
@@ -424,8 +465,9 @@ async def _run_all(
                 "snapshot", "provider_failures",
             )
         }  # fmt: skip
-        if "stopped" in report:
-            header["stopped"] = report["stopped"]
+        for extra in ("stopped", "diagnostics"):
+            if extra in report:
+                header[extra] = report[extra]
         save_runs(out, header, runs, sorted(bad, key=lambda r: r.model_dump_json()))
     return report
 

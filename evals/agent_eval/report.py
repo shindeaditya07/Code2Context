@@ -249,7 +249,7 @@ def rescore(
         matches=matches,
         verify=lambda ref: ref not in bad,
     )
-    for key in ("stopped", "provider_failures"):
+    for key in ("stopped", "provider_failures", "diagnostics"):
         if key in header:
             report[key] = header[key]
     write_report(results_dir, report, worksheet_rows(rules, runs, accept_labels, matches))

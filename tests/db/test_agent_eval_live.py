@@ -178,6 +178,11 @@ async def test_without_labels_nothing_is_counted_and_a_worksheet_is_written(tmp_
     assert report["precision"]["unlabelled_findings"] == 1 and report["precision"]["mean"] is None
     assert report["recall"]["mean"] == 0.0  # a proposal is not a confirmed match
     assert report["unreviewed_match_proposals"] == 1
+    # Why the run found what it found: turns, and how each tool call ended. No source text.
+    (diag,) = report["diagnostics"]
+    assert diag["status"] == "finished" and diag["turns"] >= 1
+    assert diag["tool_calls"]["create_finding"]["ok"] == 1
+    assert diag["final_result"]["summary_chars"] > 0
     rows = [
         json.loads(line)
         for line in (cfg.out_root / "2026-12-23-abc12345" / "worksheet.jsonl")
@@ -197,6 +202,7 @@ async def test_without_labels_nothing_is_counted_and_a_worksheet_is_written(tmp_
     )
     assert scored["precision"]["mean"] == 1.0 and scored["recall"]["mean"] == 1.0
     assert scored["evidence_validity"]["value"] == 1.0
+    assert scored["diagnostics"] == report["diagnostics"]  # kept by a rescore
     assert not (saved / "worksheet.jsonl").exists()  # nothing left to label
 
 
