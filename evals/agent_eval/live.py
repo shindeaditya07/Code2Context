@@ -313,6 +313,7 @@ async def _run_all(
     version = agent_version()
     completed: list[tuple[uuid.UUID, RunData]] = []
     provider_failures = consecutive = 0
+    last_cause = ""
     invalid: str | None = None
     stopped: str | None = None
     prompt_hash = ""
@@ -356,7 +357,9 @@ async def _run_all(
         except PROVIDER_ERRORS as error:
             provider_failures += 1
             consecutive += 1
-            invalid = f"provider failure ({type(error).__name__}): the numbers say nothing"
+            # Adapter messages are fixed strings or a status code, never prompt or response text.
+            invalid = f"provider failure ({type(error).__name__}: {error}): the numbers say nothing"
+            last_cause = f"{type(error).__name__}: {error}"
         except StructuredOutputError:
             consecutive = 0  # the model's own failure to follow the schema: scored, not invalid
         finally:
@@ -392,7 +395,8 @@ async def _run_all(
     ]  # fmt: skip
     if consecutive >= MAX_CONSECUTIVE_PROVIDER_FAILURES:
         invalid = (
-            f"{MAX_CONSECUTIVE_PROVIDER_FAILURES} provider failures in a row; the run was stopped"
+            f"{MAX_CONSECUTIVE_PROVIDER_FAILURES} provider failures in a row ({last_cause}); "
+            "the run was stopped"
         )
     if not runs and invalid is None:
         invalid = stopped or "no agent run completed"

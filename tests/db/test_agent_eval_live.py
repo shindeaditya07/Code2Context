@@ -213,6 +213,19 @@ async def test_a_provider_failure_makes_the_evaluation_invalid_and_three_in_a_ro
     )  # fmt: skip
     assert report["invalid"] is True and "precision" not in report
     assert report["provider_failures"] == 3 and "in a row" in report["invalid_reason"]
+    assert "TransientProviderError: down" in report["invalid_reason"]  # the cause is reported
+
+
+@sync
+@pytest.mark.usefixtures("migrated")
+async def test_a_single_provider_failure_names_its_cause(tmp_path: Path) -> None:
+    cfg = setup(tmp_path, runs=1)
+    report = await run_evaluation(
+        cfg, client=FakeLLMClient([TransientProviderError("call timed out")]),
+        embedder=embedder(), settings=settings(), cost=lambda: Decimal(0), servers=servers,
+    )  # fmt: skip
+    assert report["invalid"] is True
+    assert "TransientProviderError: call timed out" in report["invalid_reason"]
 
 
 @sync
