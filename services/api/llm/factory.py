@@ -116,6 +116,12 @@ def retry_policy(settings: Settings) -> RetryPolicy:
     )
 
 
+def circuit_breaker(settings: Settings) -> CircuitBreaker:
+    """The breaker is for a sustained outage across calls; it must not trip inside one call's own
+    retries, so its threshold stays above the attempts per call."""
+    return CircuitBreaker(failure_threshold=max(5, settings.llm_max_attempts + 1))
+
+
 def build_llm_client(
     settings: Settings,
     *,
@@ -130,7 +136,7 @@ def build_llm_client(
     resilient = ResilientLLMClient(
         provider,
         policy=retry_policy(settings),
-        breaker=breaker or CircuitBreaker(),
+        breaker=breaker or circuit_breaker(settings),
     )
     recording = RecordingLLMClient(
         resilient,

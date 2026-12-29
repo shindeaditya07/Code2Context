@@ -111,13 +111,21 @@ class ResilientLLMClient:
         return await self._call(lambda: self._inner.embed(texts))
 
     async def _call[T](self, make: Callable[[], Awaitable[T]]) -> T:
+        failure: TransientProviderError | None = None
         for attempt in range(1, self._policy.max_attempts + 1):
-            self._breaker.before_call()
+            try:
+                self._breaker.before_call()
+            except CircuitOpenError:
+                if failure is not None:
+                    # The breaker tripped on this call's own failures: report what failed, not that
+                    # the breaker opened, so the cause is visible.
+                    raise failure from None
+                raise
             try:
                 async with asyncio.timeout(self._policy.call_timeout_s):
                     result = await make()
             except TimeoutError as exc:
-                failure: TransientProviderError = TransientProviderError("call timed out")
+                failure = TransientProviderError("call timed out")
                 failure.__cause__ = exc
             except TransientProviderError as exc:
                 failure = exc

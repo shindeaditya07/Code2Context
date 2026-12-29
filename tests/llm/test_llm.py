@@ -250,6 +250,17 @@ def test_retries_are_bounded_then_the_error_surfaces() -> None:
     assert inner.calls == 3
 
 
+def test_a_breaker_that_trips_inside_one_calls_retries_reports_the_real_error() -> None:
+    inner = Flaky([TransientProviderError("provider returned 503", status=503)] * 9)
+    policy = RetryPolicy(max_attempts=6, base_delay_s=1, max_delay_s=10)
+    client, _ = resilient(inner, policy=policy, breaker=CircuitBreaker(failure_threshold=5))
+    with pytest.raises(TransientProviderError, match="503"):
+        run(client.chat([], system="s"))
+    assert inner.calls == 5  # the breaker stopped the sixth attempt
+    with pytest.raises(CircuitOpenError):  # the next call, with no failure of its own, is refused
+        run(client.chat([], system="s"))
+
+
 def test_permanent_errors_are_not_retried() -> None:
     inner = Flaky([PermanentProviderError("400", status=400)])
     client, sleeps = resilient(inner)
