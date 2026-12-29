@@ -289,7 +289,7 @@ def _rules_version() -> str:
 
 
 async def run_diagnostics(
-    engine: AsyncEngine, agent_run: uuid.UUID, outcome: Any
+    engine: AsyncEngine, agent_run: uuid.UUID, outcome: Any | None, *, cost_inr: float
 ) -> dict[str, Any]:
     """Why a run found what it found: turns, tokens, and which tools the model called and how
     each call ended. Counts and codes only, never source text or model text."""
@@ -308,6 +308,8 @@ async def run_diagnostics(
             entry["ok"] += 1
         else:
             entry["errors"][error] = entry["errors"].get(error, 0) + 1
+    if outcome is None:  # cut by the cost ceiling: what it did before it was stopped
+        return {"status": "stopped_cost", "cost_inr": cost_inr, "tool_calls": calls}
     events: dict[str, int] = {}
     for event in outcome.events:
         key = f"{event.kind}:{event.tool}"
@@ -315,6 +317,7 @@ async def run_diagnostics(
     result = outcome.result
     return {
         "status": outcome.status,
+        "cost_inr": cost_inr,
         "turns": outcome.turns,
         "input_tokens": outcome.usage.input_tokens,
         "output_tokens": outcome.usage.output_tokens,
@@ -390,10 +393,17 @@ async def _run_all(
                     max_turns=setup.max_turns, temperature=settings.llm_temperature,
                 )  # fmt: skip
             status, coverage_pct = outcome.outcome.status, outcome.coverage.pct
-            diagnostics.append(await run_diagnostics(engine, agent_run, outcome.outcome))
+            diagnostics.append(
+                await run_diagnostics(
+                    engine, agent_run, outcome.outcome, cost_inr=float(cost() - before)
+                )
+            )
             consecutive = 0
         except CostCeilingError as error:
             stopped = str(error)
+            diagnostics.append(
+                await run_diagnostics(engine, agent_run, None, cost_inr=float(cost() - before))
+            )
         except PROVIDER_ERRORS as error:
             provider_failures += 1
             consecutive += 1

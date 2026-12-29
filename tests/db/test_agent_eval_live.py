@@ -10,6 +10,7 @@ import uuid
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import pytest
 from mcp import StdioServerParameters
@@ -220,6 +221,34 @@ async def test_a_provider_failure_makes_the_evaluation_invalid_and_three_in_a_ro
     assert report["invalid"] is True and "precision" not in report
     assert report["provider_failures"] == 3 and "in a row" in report["invalid_reason"]
     assert "TransientProviderError: down" in report["invalid_reason"]  # the cause is reported
+
+
+class StopsAfterFirstTurn:
+    """The cost ceiling trips on the second chat call, after one tool call has been made."""
+
+    def __init__(self, inner: FakeLLMClient) -> None:
+        self._inner, self._calls = inner, 0
+        self.embed = inner.embed
+
+    async def chat(self, *args: Any, **kwargs: Any) -> ChatResult:
+        self._calls += 1
+        if self._calls > 1:
+            raise CostCeilingError("spent INR 21 over the limit INR 20")
+        return await self._inner.chat(*args, **kwargs)
+
+
+@sync
+@pytest.mark.usefixtures("migrated")
+async def test_a_run_cut_by_the_cost_ceiling_still_reports_what_it_did(tmp_path: Path) -> None:
+    cfg = setup(tmp_path, runs=1)
+    report = await run_evaluation(
+        cfg, client=StopsAfterFirstTurn(FakeLLMClient(one_run())), embedder=embedder(),
+        settings=settings(), cost=lambda: Decimal(0), servers=servers,
+    )  # fmt: skip
+    assert report["invalid"] is True and "over the limit" in report["invalid_reason"]
+    (diag,) = report["diagnostics"]
+    assert diag["status"] == "stopped_cost"
+    assert diag["tool_calls"]["create_finding"]["ok"] == 1
 
 
 @sync
