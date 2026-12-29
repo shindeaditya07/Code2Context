@@ -14,7 +14,7 @@ from services.api.llm.errors import (
     PermanentProviderError,
     TransientProviderError,
 )
-from services.api.llm.factory import build_llm_client, check_egress, retry_policy
+from services.api.llm.factory import build_llm_client, check_egress, circuit_breaker, retry_policy
 from services.api.llm.gemini import GeminiClient
 from services.api.llm.guard import MaskingLLMClient
 from services.api.llm.recording import InMemoryRecorder
@@ -300,6 +300,13 @@ def test_retry_policy_comes_from_settings_and_defaults_fail_fast(
     assert tuned.call_timeout_s == 300.0
     with pytest.raises(ValueError, match="llm_max_attempts"):
         settings(monkeypatch, LLM_MAX_ATTEMPTS="0")  # at least one attempt
+
+
+def test_the_breaker_threshold_stays_above_the_attempts_per_call(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    assert circuit_breaker(settings(monkeypatch))._threshold == 5
+    assert circuit_breaker(settings(monkeypatch, LLM_MAX_ATTEMPTS="8"))._threshold == 9
 
 
 def test_api_key_is_a_secret_in_settings(monkeypatch: pytest.MonkeyPatch) -> None:
