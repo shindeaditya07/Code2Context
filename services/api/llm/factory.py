@@ -107,6 +107,15 @@ def embed_prices(settings: Settings) -> PriceSchedule:
     return PriceSchedule(input_inr_per_1m=settings.embed_price_inr_per_1m, output_inr_per_1m=0)
 
 
+def retry_policy(settings: Settings) -> RetryPolicy:
+    return RetryPolicy(
+        max_attempts=settings.llm_max_attempts,
+        base_delay_s=settings.llm_retry_base_delay_seconds,
+        max_delay_s=settings.llm_retry_max_delay_seconds,
+        call_timeout_s=settings.llm_timeout_seconds,
+    )
+
+
 def build_llm_client(
     settings: Settings,
     *,
@@ -120,7 +129,7 @@ def build_llm_client(
     provider: LLMClient = SplitLLMClient(_provider(settings, "chat"), _provider(settings, "embed"))
     resilient = ResilientLLMClient(
         provider,
-        policy=RetryPolicy(call_timeout_s=settings.llm_timeout_seconds),
+        policy=retry_policy(settings),
         breaker=breaker or CircuitBreaker(),
     )
     recording = RecordingLLMClient(

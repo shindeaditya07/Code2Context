@@ -14,7 +14,7 @@ from services.api.llm.errors import (
     PermanentProviderError,
     TransientProviderError,
 )
-from services.api.llm.factory import build_llm_client, check_egress
+from services.api.llm.factory import build_llm_client, check_egress, retry_policy
 from services.api.llm.gemini import GeminiClient
 from services.api.llm.guard import MaskingLLMClient
 from services.api.llm.recording import InMemoryRecorder
@@ -280,6 +280,26 @@ def test_factory_builds_the_masking_stack_and_needs_a_key(monkeypatch: pytest.Mo
             project_id=UUID(int=1),
             agent_run_id=None,
         )
+
+
+def test_retry_policy_comes_from_settings_and_defaults_fail_fast(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    default = retry_policy(settings(monkeypatch))
+    assert (default.max_attempts, default.base_delay_s, default.max_delay_s) == (3, 1.0, 20.0)
+    tuned = retry_policy(
+        settings(
+            monkeypatch,
+            LLM_MAX_ATTEMPTS="6",
+            LLM_RETRY_BASE_DELAY_SECONDS="5",
+            LLM_RETRY_MAX_DELAY_SECONDS="40",
+            LLM_TIMEOUT_SECONDS="300",
+        )
+    )
+    assert (tuned.max_attempts, tuned.base_delay_s, tuned.max_delay_s) == (6, 5.0, 40.0)
+    assert tuned.call_timeout_s == 300.0
+    with pytest.raises(ValueError, match="llm_max_attempts"):
+        settings(monkeypatch, LLM_MAX_ATTEMPTS="0")  # at least one attempt
 
 
 def test_api_key_is_a_secret_in_settings(monkeypatch: pytest.MonkeyPatch) -> None:
