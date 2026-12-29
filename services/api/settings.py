@@ -28,6 +28,11 @@ class Settings(BaseSettings):
     llm_base_url: str | None = None  # openai_compat only (Ollama, vLLM, ...)
     llm_temperature: float = Field(default=0.2, ge=0, le=2)
     llm_timeout_seconds: float = Field(default=120.0, gt=0)
+    # Provider retries (AGENTS.md 4.5). The defaults fail fast; a long evaluation against a hosted
+    # model under load (503/504) wants more attempts and longer waits.
+    llm_max_attempts: int = Field(default=3, ge=1, le=10)
+    llm_retry_base_delay_seconds: float = Field(default=1.0, gt=0)
+    llm_retry_max_delay_seconds: float = Field(default=20.0, gt=0)
     llm_input_price_inr_per_1m: Decimal = Field(default=Decimal(0), ge=0)
     llm_output_price_inr_per_1m: Decimal = Field(default=Decimal(0), ge=0)
     embed_provider: str = "gemini"
