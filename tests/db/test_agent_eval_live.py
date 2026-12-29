@@ -261,6 +261,7 @@ async def test_a_single_provider_failure_names_its_cause(tmp_path: Path) -> None
     )  # fmt: skip
     assert report["invalid"] is True
     assert "TransientProviderError: call timed out" in report["invalid_reason"]
+    assert [d["status"] for d in report["diagnostics"]] == ["provider_failure"]
 
 
 @sync

@@ -289,7 +289,12 @@ def _rules_version() -> str:
 
 
 async def run_diagnostics(
-    engine: AsyncEngine, agent_run: uuid.UUID, outcome: Any | None, *, cost_inr: float
+    engine: AsyncEngine,
+    agent_run: uuid.UUID,
+    outcome: Any | None,
+    *,
+    cost_inr: float,
+    cut_by: str = "stopped_cost",
 ) -> dict[str, Any]:
     """Why a run found what it found: turns, tokens, and which tools the model called and how
     each call ended. Counts and codes only, never source text or model text."""
@@ -308,8 +313,8 @@ async def run_diagnostics(
             entry["ok"] += 1
         else:
             entry["errors"][error] = entry["errors"].get(error, 0) + 1
-    if outcome is None:  # cut by the cost ceiling: what it did before it was stopped
-        return {"status": "stopped_cost", "cost_inr": cost_inr, "tool_calls": calls}
+    if outcome is None:  # cut short (cost ceiling or provider failure): what it did before that
+        return {"status": cut_by, "cost_inr": cost_inr, "tool_calls": calls}
     events: dict[str, int] = {}
     for event in outcome.events:
         key = f"{event.kind}:{event.tool}"
@@ -409,6 +414,15 @@ async def _run_all(
             consecutive += 1
             # Adapter messages are fixed strings or a status code, never prompt or response text.
             invalid = f"provider failure ({type(error).__name__}: {error}): the numbers say nothing"
+            diagnostics.append(
+                await run_diagnostics(
+                    engine,
+                    agent_run,
+                    None,
+                    cost_inr=float(cost() - before),
+                    cut_by="provider_failure",
+                )
+            )
             last_cause = f"{type(error).__name__}: {error}"
         except StructuredOutputError:
             consecutive = 0  # the model's own failure to follow the schema: scored, not invalid
